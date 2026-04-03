@@ -1,122 +1,84 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mint Starter Kit",
+  "name": "Microsoft Teams Samples",
+  "theme": "maple",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#04a4ec",
+    "light": "#bcbc04"
   },
-  "favicon": "/favicon.svg",
-  "navigation": {
-    "tabs": [
-      {
-        "tab": "Guides",
-        "groups": [
-          {
-            "group": "Getting started",
-            "pages": [
-              "index",
-              "quickstart",
-              "development"
-            ]
-          },
-          {
-            "group": "Customization",
-            "pages": [
-              "essentials/settings",
-              "essentials/navigation"
-            ]
-          },
-          {
-            "group": "Writing content",
-            "pages": [
-              "essentials/markdown",
-              "essentials/code",
-              "essentials/images",
-              "essentials/reusable-snippets"
-            ]
-          },
-          {
-            "group": "AI tools",
-            "pages": [
-              "ai-tools/cursor",
-              "ai-tools/claude-code",
-              "ai-tools/windsurf"
-            ]
-          }
-        ]
-      },
-      {
-        "tab": "API reference",
-        "groups": [
-          {
-            "group": "API documentation",
-            "pages": [
-              "api-reference/introduction"
-            ]
-          },
-          {
-            "group": "Endpoint examples",
-            "pages": [
-              "api-reference/endpoint/get",
-              "api-reference/endpoint/create",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/webhook"
-            ]
-          }
-        ]
-      }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
+  "favicon": "https://media.brand.dev/1cc7d407-f23a-4b9b-b989-9f91593a9123.png",
   "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
     "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://dashboard.mintlify.com"
+      "type": "github",
+      "href": "https://github.com/OfficeDev/Microsoft-Teams-Samples"
     }
-  },
-  "contextual": {
-    "options": [
-     "copy",
-     "view",
-     "chatgpt",
-     "claude",
-     "perplexity",
-     "mcp",
-     "cursor",
-     "vscode"
-   ]
   },
   "footer": {
     "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
+      "github": "https://github.com/OfficeDev/Microsoft-Teams-Samples"
     }
+  },
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "setup-environment"
+            ]
+          },
+          {
+            "group": "Tabs",
+            "pages": [
+              "tabs/overview",
+              "tabs/personal-tabs",
+              "tabs/channel-group-tabs",
+              "tabs/sso-authentication",
+              "tabs/deep-links"
+            ]
+          },
+          {
+            "group": "Bots",
+            "pages": [
+              "bots/overview",
+              "bots/conversation-bot",
+              "bots/adaptive-cards",
+              "bots/authentication",
+              "bots/task-modules"
+            ]
+          },
+          {
+            "group": "Messaging Extensions",
+            "pages": [
+              "messaging-extensions/overview",
+              "messaging-extensions/action-extensions",
+              "messaging-extensions/search-extensions",
+              "messaging-extensions/link-unfurling"
+            ]
+          },
+          {
+            "group": "Meetings & Calls",
+            "pages": [
+              "meetings/overview",
+              "meetings/in-meeting-apps",
+              "meetings/notifications",
+              "meetings/transcripts-recording"
+            ]
+          },
+          {
+            "group": "Integrations",
+            "pages": [
+              "integrations/graph-api",
+              "integrations/webhooks-connectors",
+              "integrations/ai-samples"
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

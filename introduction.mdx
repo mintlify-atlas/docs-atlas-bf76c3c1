@@ -1,0 +1,60 @@
+---
+title: "Introduction"
+description: "An overview of the Microsoft Teams Samples repository — what it contains, who it's for, and how to navigate it."
+---
+
+The Microsoft Teams Samples repository is a curated collection of 100+ working app samples that demonstrate every major capability of the Microsoft Teams developer platform. Each sample is a self-contained, runnable project with step-by-step setup instructions, so you can go from clone to running app quickly.
+
+<Note>
+  The Bot Framework SDK is being archived and will no longer receive updates or support tickets after December 31, 2025. For new bot projects, use the **Teams AI Library (Teams SDK)**, which provides native AI capabilities and Teams-specific abstractions with less boilerplate. See the [Bot Framework SDK to Teams SDK migration guide](https://learn.microsoft.com/en-us/microsoftteams/platform/teams-ai-library/migrations/botbuilder/overview) for details.
+</Note>
+
+## What's in the repository
+
+The repository covers all major areas of Teams platform development:
+
+- **Tabs** — Personal tabs, channel and group tabs, SSO-enabled tabs, SharePoint Framework (SPFx) tabs, deep links, and device permissions. 28+ samples in C#, TypeScript, and JavaScript.
+- **Bots** — Conversation bots, Adaptive Cards, authentication with OAuthPrompt, file upload, message reactions, and proactive messaging. 34+ samples in C#, JavaScript, Python, and Java.
+- **Messaging extensions** — Action extensions, search extensions, and link unfurling. 12+ samples across multiple languages.
+- **Meetings** — In-meeting apps, live notifications, transcripts, recordings, and calls. 18+ samples in C# and JavaScript.
+- **Graph API integrations** — Calendar, mail, files, users, and more via Microsoft Graph. 17+ samples in C# and JavaScript.
+- **Webhooks and connectors** — Incoming and outgoing webhooks and Office 365 connectors.
+- **AI samples** — RAG-based search, document compliance checking, and meeting helper bots using Azure OpenAI.
+
+## Who it's for
+
+This repository is intended for two audiences:
+
+1. **Developers learning the Teams platform** — Start with the Hello World sample to understand the basics, then explore samples in the capability area you're building for.
+2. **Developers needing reference implementations** — Find a sample that matches your scenario, read its README, and adapt the code to your project.
+
+All samples are designed to illustrate platform capabilities, not to be production-ready apps. For production-grade templates, see [App Templates for Microsoft Teams](https://docs.microsoft.com/microsoftteams/platform/samples/app-templates).
+
+## How to navigate
+
+Use the sidebar to browse samples by capability category. Each section includes an overview page describing the capability and links to individual sample walkthroughs.
+
+<CardGroup cols={3}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Run the Hello World sample in minutes using Teams Toolkit.
+  </Card>
+  <Card title="Tabs" icon="browser" href="/tabs/overview">
+    Personal tabs, channel tabs, SSO, deep links, and more.
+  </Card>
+  <Card title="Bots" icon="robot" href="/bots/overview">
+    Conversation bots, Adaptive Cards, authentication, and task modules.
+  </Card>
+  <Card title="Messaging extensions" icon="magnifying-glass" href="/messaging-extensions/overview">
+    Action commands, search commands, and link unfurling.
+  </Card>
+  <Card title="Meetings" icon="video" href="/meetings/overview">
+    In-meeting apps, notifications, transcripts, and recordings.
+  </Card>
+  <Card title="Graph API" icon="plug" href="/integrations/graph-api">
+    Microsoft Graph integrations across calendar, mail, files, and users.
+  </Card>
+</CardGroup>
+
+<Tip>
+  Every sample folder contains a `README.md` with prerequisites, setup steps, and screenshots. Always start there when running a sample for the first time.
+</Tip>

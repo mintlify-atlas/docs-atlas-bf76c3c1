@@ -1,0 +1,96 @@
+{
+  "projectType": "general",
+  "projectName": "Microsoft Teams Samples",
+  "projectDescription": "A curated collection of task-focused Microsoft Teams app samples in C#, JavaScript, and TypeScript covering tabs, bots, messaging extensions, meetings, and Graph API integrations.",
+  "theme": "maple",
+  "primaryColor": "#04a4ec",
+  "lightColor": "#bcbc04",
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "setup-environment"
+            ]
+          },
+          {
+            "group": "Tabs",
+            "pages": [
+              "tabs/overview",
+              "tabs/personal-tabs",
+              "tabs/channel-group-tabs",
+              "tabs/sso-authentication",
+              "tabs/deep-links"
+            ]
+          },
+          {
+            "group": "Bots",
+            "pages": [
+              "bots/overview",
+              "bots/conversation-bot",
+              "bots/adaptive-cards",
+              "bots/authentication",
+              "bots/task-modules"
+            ]
+          },
+          {
+            "group": "Messaging Extensions",
+            "pages": [
+              "messaging-extensions/overview",
+              "messaging-extensions/action-extensions",
+              "messaging-extensions/search-extensions",
+              "messaging-extensions/link-unfurling"
+            ]
+          },
+          {
+            "group": "Meetings & Calls",
+            "pages": [
+              "meetings/overview",
+              "meetings/in-meeting-apps",
+              "meetings/notifications",
+              "meetings/transcripts-recording"
+            ]
+          },
+          {
+            "group": "Integrations",
+            "pages": [
+              "integrations/graph-api",
+              "integrations/webhooks-connectors",
+              "integrations/ai-samples"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "100+ sample apps covering all major Teams platform capabilities",
+    "Multi-language support: C#, JavaScript, TypeScript, Python, Java",
+    "Tabs: personal, channel/group, SSO, deep links, stage view",
+    "Bots: conversation, adaptive cards, authentication, task modules, proactive messaging",
+    "Messaging Extensions: action, search, link unfurling, AI-powered sentiment analysis",
+    "Meetings: in-meeting apps, notifications, transcripts, Live Share SDK, live captions",
+    "Graph API integrations: activity feeds, change notifications, RSC permissions",
+    "Webhooks and connectors for external integrations",
+    "AI samples: Azure OpenAI, Copilot handoff, enterprise search, meeting insights",
+    "Teams Toolkit and Microsoft 365 Agents Toolkit support"
+  ],
+  "publicApiSurface": [
+    "Bot Framework v4 SDK (TeamsActivityHandler)",
+    "Microsoft Teams JavaScript client SDK (@microsoft/teams-js)",
+    "Microsoft Graph API (teams, channels, meetings, users, files)",
+    "Teams SSO / Azure AD authentication (MSAL.js, OAuthPrompt)",
+    "Adaptive Cards (action types: Action.Execute, Action.Submit, Action.OpenUrl)",
+    "Live Share SDK (LivePresence, LiveState, LiveEvent)",
+    "Resource-Specific Consent (RSC) permissions",
+    "Incoming/Outgoing Webhooks",
+    "app manifest (manifest.json) schema",
+    "Teams AI Library / Teams SDK (new generation)"
+  ]
+}

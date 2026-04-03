@@ -1,0 +1,172 @@
+---
+title: "Link unfurling"
+description: "Automatically display rich preview cards when registered domain URLs are pasted into the Microsoft Teams compose box."
+---
+
+Link unfurling lets your app intercept URLs pasted into the Teams compose box and replace them with a rich, interactive preview card — without the user having to invoke a command. When a URL matching your registered domain is detected, Teams calls your bot with a `composeExtension/queryLink` activity and renders whatever card you return.
+
+## Samples
+
+| Sample | Description | Languages |
+|---|---|---|
+| `msgext-link-unfurling` | Basic link unfurling — returns a card preview for a registered test domain | Node.js, C# |
+| `msgext-unfurling-ac-loop-components` | Link unfurling using Adaptive Card loop components for interactive previews | Node.js, C# |
+| `msgext-copilot-handoff` | Copilot plugin integration — unfurls Northwind database query URLs with a hand-off to Microsoft Copilot | Node.js |
+| `msgext-thirdparty-storage` | Drag-and-drop file upload integrated with third-party cloud storage, surfaced via link unfurling | Node.js |
+| `app-link-unfurling-in-share-to-teams` | Link unfurling triggered from the "Share to Teams" button on an external website | Node.js, C# |
+| `msgext-link-unfurling-reddit` | Unfurls Reddit post URLs into a structured card with post metadata | Node.js |
+| `msgext-link-unfurling-meeting` | Unfurls meeting URLs and shows meeting details as a card | Node.js |
+
+## How link unfurling works
+
+<Steps>
+  <Step title="Register your domain in the manifest">
+    Add the domains you want to handle to `messageHandlers` in your app manifest. Teams will only call your bot for URLs that match one of these domains.
+  </Step>
+  <Step title="User pastes a URL">
+    When the user pastes a matching URL into the compose box, Teams detects it and calls your bot with a `composeExtension/queryLink` activity.
+  </Step>
+  <Step title="Bot returns a card">
+    Your bot fetches data for the URL and responds with a card attachment. Teams replaces the URL preview with your card.
+  </Step>
+  <Step title="User sends the message">
+    The user can send the message with the rich preview card attached.
+  </Step>
+</Steps>
+
+## App manifest configuration
+
+Register the domains you want to unfurl in the `composeExtensions[].messageHandlers` array:
+
+```json manifest.json
+{
+  "composeExtensions": [
+    {
+      "botId": "<<YOUR-BOT-ID>>",
+      "messageHandlers": [
+        {
+          "type": "link",
+          "value": {
+            "domains": [
+              "teamstestdomain.com",
+              "*.yourdomain.com"
+            ]
+          }
+        }
+      ],
+      "commands": []
+    }
+  ]
+}
+```
+
+<Note>
+  A messaging extension must declare at least one command in the manifest for installation to succeed. If your extension only unfurls links, add a minimal search command to satisfy this requirement.
+</Note>
+
+## Code example: handling composeExtension/queryLink
+
+<CodeGroup>
+
+```javascript bots/teamsLinkUnfurlingBot.js
+const { TeamsActivityHandler, CardFactory } = require('botbuilder');
+
+class TeamsLinkUnfurlingBot extends TeamsActivityHandler {
+  async handleTeamsAppBasedLinkQuery(context, query) {
+    const url = query.url;
+
+    // Fetch data for the URL — replace with your own data source logic
+    const previewCard = CardFactory.thumbnailCard(
+      'Link preview',
+      `Preview for: ${url}`,
+      ['https://example.com/preview-image.png'],
+      [{ type: 'openUrl', title: 'Open link', value: url }]
+    );
+
+    return {
+      composeExtension: {
+        type: 'result',
+        attachmentLayout: 'list',
+        attachments: [
+          {
+            ...previewCard,
+            preview: previewCard
+          }
+        ]
+      }
+    };
+  }
+}
+
+module.exports.TeamsLinkUnfurlingBot = TeamsLinkUnfurlingBot;
+```
+
+</CodeGroup>
+
+## Adaptive Card loop components (msgext-unfurling-ac-loop-components)
+
+The `msgext-unfurling-ac-loop-components` sample uses **Adaptive Card loop components** — a feature that lets a card update itself in place without replacing the whole message. When the URL is unfurled, Teams renders an Adaptive Card with interactive controls that can refresh their own content.
+
+<Tip>
+  Adaptive Card loop components require the `schema` property set to `http://adaptivecards.io/schemas/adaptive-card.json` and a `refresh` property on the card that points to your bot's `Action.Execute` handler.
+</Tip>
+
+```javascript bots/teamsLinkUnfurlingBot.js
+const loopCard = {
+  $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
+  type: 'AdaptiveCard',
+  version: '1.4',
+  refresh: {
+    action: {
+      type: 'Action.Execute',
+      title: 'Refresh',
+      verb: 'refreshCard',
+      data: { url }
+    },
+    userIds: []  // empty = refresh for all users
+  },
+  body: [
+    { type: 'TextBlock', text: 'Live data from your source', weight: 'Bolder' },
+    { type: 'TextBlock', text: url, wrap: true }
+  ]
+};
+```
+
+## Copilot plugin integration (msgext-copilot-handoff)
+
+The `msgext-copilot-handoff` sample combines link unfurling with a **Microsoft Copilot plugin**. When a Northwind database query URL is pasted, the extension unfurls it as a card and provides a hand-off action that routes the query to Microsoft Copilot for natural-language processing.
+
+This sample demonstrates the full plugin declaration pattern:
+
+- `composeExtensions[].commands` with `"type": "query"` and plugin metadata
+- A `northwindDB` backend that accepts structured queries
+- A Copilot hand-off card action using `Action.Execute` with `verb: "handoffToAgent"`
+
+<Warning>
+  Copilot plugin features require a Microsoft 365 Copilot license. The standard search and link unfurling features work with any Microsoft 365 account that has custom app upload enabled.
+</Warning>
+
+## Third-party cloud storage (msgext-thirdparty-storage)
+
+The `msgext-thirdparty-storage` sample integrates drag-and-drop file uploads with a third-party cloud storage provider. When a user shares a file link from that provider, the extension unfurls it with:
+
+- A file preview card showing metadata (name, size, type)
+- A **Download** action button
+- An **Upload** button that triggers a task module for direct upload from Teams
+
+## Link unfurling in Share to Teams (app-link-unfurling-in-share-to-teams)
+
+The `app-link-unfurling-in-share-to-teams` sample shows how to handle link unfurling triggered by the **Share to Teams** button embedded on an external website. The flow is the same as in-Teams unfurling, but the initial URL comes from outside Teams via the Share to Teams SDK.
+
+## Additional samples
+
+| Sample | What it shows |
+|---|---|
+| `msgext-link-unfurling-reddit` | Fetches Reddit post metadata (title, score, author, subreddit) via the Reddit API and renders a structured card |
+| `msgext-link-unfurling-meeting` | Reads meeting details from the Graph API when a Teams meeting URL is pasted and shows them as a summary card |
+
+## Further reading
+
+- [Link unfurling](https://learn.microsoft.com/microsoftteams/platform/messaging-extensions/how-to/link-unfurling)
+- [Adaptive Card loop components](https://learn.microsoft.com/microsoftteams/platform/bots/how-to/conversations/universal-bot-action-model)
+- [Share to Teams](https://learn.microsoft.com/microsoftteams/platform/concepts/build-and-test/share-to-teams-from-web-apps)

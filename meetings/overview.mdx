@@ -1,0 +1,84 @@
+---
+title: "Meetings & calls overview"
+description: "Explore Microsoft Teams meeting app samples covering in-meeting side panels, meeting stage, notifications, transcripts, and calling bots."
+---
+
+Meeting apps extend the Teams meeting experience by running directly within a meeting window. They can appear as a side panel, take over the meeting stage, send notifications to participants, or react to meeting lifecycle events — all without requiring participants to leave the meeting.
+
+## Meeting app types
+
+Teams supports meeting apps across three lifecycle phases:
+
+| Phase | Surfaces available | Description |
+|---|---|---|
+| Pre-meeting | Channel tab, personal tab | Configure the meeting, set agendas, or prepare content before joining |
+| In-meeting | Side panel, meeting stage, notifications | Interact with participants in real time during the meeting |
+| Post-meeting | Channel tab, personal tab | Review outcomes, access recordings, or view transcripts |
+
+### In-meeting surfaces
+
+- **Side panel** — A narrow iframe that runs alongside the meeting video grid. Participants open it via the app toolbar. Good for polls, agendas, tokens, and live captions.
+- **Meeting stage** — A large shared canvas that all participants see simultaneously. Used for collaborative apps such as live coding, document signing, and whiteboarding.
+- **In-meeting notifications** — Bot-sent banners or Adaptive Card popups that appear briefly over the meeting UI. Targeted notifications can be sent to specific participants only.
+- **Meeting details tab** — A configurable tab embedded in the meeting scheduling page, visible before and after the meeting.
+
+## Available samples
+
+| Sample | Description | Languages | Level |
+|---|---|---|---|
+| meetings-audio-state | Toggle mute/unmute state via the Incoming Client Audio API from a side panel | Node.js, C# | Intermediate |
+| meetings-notification | Targeted in-meeting notifications and in-meeting Adaptive Card notifications via bot | Node.js, C# | Intermediate |
+| meetings-context-app | Access meeting context and participant details using bot APIs | Node.js, C# | Beginner |
+| meetings-details-tab | Adaptive Card polls embedded in the meeting details tab | Node.js, C# | Beginner |
+| meetings-events | Real-time meeting lifecycle events (start, end, participant join, participant leave) | Node.js, C# | Intermediate |
+| meeting-recruitment-app | Interview scenario app that surfaces meeting context and candidate information | Node.js, C# | Intermediate |
+| meetings-sidepanel | Live Share SDK side panel with real-time data sharing between participants | Node.js, C# | Intermediate |
+| meetings-stage-view | Shared meeting stage using Live Share SDK for synchronized collaboration | Node.js, C# | Advanced |
+| meetings-live-caption | CART link integration for sending live captions from a meeting side panel | Node.js, C# | Intermediate |
+| meetings-token-app | Token-based participation management to ensure equitable speaking time | Node.js, C# | Intermediate |
+| meetings-transcription | Fetch meeting transcripts via Graph API and display in a task module | Node.js, C# | Intermediate |
+| meetings-attendance-report | Fetch meeting attendance reports via Graph API | Node.js, C# | Beginner |
+| meetings-live-code-interview | Collaborative live coding in the meeting stage for technical interviews | Node.js | Advanced |
+| meetings-share-to-stage-signing | Document review and signing directly on the meeting stage | Node.js, C# | Advanced |
+| bot-calling-meeting | Bot that initiates, joins, and manages Teams calls and meetings | C# | Advanced |
+| bot-ai-meeting-helper | Azure OpenAI extracts action items from meeting transcriptions and sends them to attendees | Node.js | Advanced |
+| bot-meeting-ai-insights | Graph API AI insights for recorded meetings | Node.js, C# | Advanced |
+| meetings-app-icon-badging | App icon badge notifications during meetings | Node.js, C# | Intermediate |
+
+## Explore by topic
+
+<CardGroup cols={3}>
+  <Card title="In-meeting apps" icon="sidebar" href="/meetings/in-meeting-apps">
+    Side panels, meeting stage, live coding, polls, and token management during meetings.
+  </Card>
+  <Card title="Notifications" icon="bell" href="/meetings/notifications">
+    Bot-sent targeted notifications, meeting lifecycle events, and context APIs.
+  </Card>
+  <Card title="Transcripts & recording" icon="file-lines" href="/meetings/transcripts-recording">
+    Graph API transcript access, recording workflows, and AI-powered post-meeting summaries.
+  </Card>
+</CardGroup>
+
+## Live Share SDK
+
+Several meeting stage and side panel samples use the [Live Share SDK](https://learn.microsoft.com/microsoftteams/platform/apps-in-teams-meetings/teams-live-share-overview) to synchronize state across all participants in real time. Live Share provides built-in classes for presence, shared state, and event broadcasting without requiring you to build your own backend.
+
+<Note>
+  Live Share is available for in-meeting side panels and meeting stage surfaces. It is not available in pre-meeting or post-meeting contexts.
+</Note>
+
+Key Live Share classes used across the samples:
+
+| Class | Purpose |
+|---|---|
+| `LivePresence` | Track which users are connected and their current state |
+| `LiveState` | Synchronize a shared value across all participants |
+| `LiveEvent` | Broadcast one-time events (cursor moves, reactions, signals) |
+
+## Calling and meeting bots
+
+`bot-calling-meeting` demonstrates how a bot can programmatically place calls, join meetings, and play audio — using the Cloud Communications API. This is the starting point for scenarios such as IVR systems, call recording, and automated meeting moderation.
+
+<Tip>
+  The calling bot scenario requires specific Graph permissions (`Calls.Initiate.All`, `Calls.JoinGroupCall.All`) and works differently from messaging bots. Review the sample's README before starting.
+</Tip>

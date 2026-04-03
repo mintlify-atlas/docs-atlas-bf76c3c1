@@ -1,0 +1,65 @@
+---
+title: "Messaging extensions overview"
+description: "Explore messaging extension samples for Microsoft Teams — action commands, search commands, and link unfurling — including Copilot plugin integration."
+---
+
+Messaging extensions let you inject interactive commands and rich content into the Teams compose experience. Users can invoke them from the compose box, the command bar at the top of Teams, or the message context menu (the **...** menu on any message).
+
+## Command types
+
+<CardGroup cols={2}>
+  <Card title="Action commands" icon="bolt" href="/messaging-extensions/action-extensions">
+    Open a task module dialog to collect structured input from the user, then return a card to the conversation.
+  </Card>
+  <Card title="Search commands" icon="magnifying-glass" href="/messaging-extensions/search-extensions">
+    Query an external data source as the user types and display a list of result cards they can insert.
+  </Card>
+</CardGroup>
+
+### Link unfurling
+
+When a user pastes a URL into the compose box, Teams can automatically call your bot with `composeExtension/queryLink` and display a rich preview card — no command invocation required. See [Link unfurling](/messaging-extensions/link-unfurling) for details.
+
+## Available samples
+
+| Sample | Description | Languages | Level |
+|---|---|---|---|
+| `msgext-action-quickstart` | Minimal action messaging extension — one command, one card | Node.js | Beginner |
+| `msgext-search-quickstart` | Minimal search messaging extension | Node.js | Beginner |
+| `msgext-action` | Full action ME with multiple command types (Create Card, Fetch Roster, Adaptive Card, Web View) | Node.js, C#, Python | Intermediate |
+| `msgext-search` | Full search ME that queries the NuGet package store | Node.js, C#, Python | Intermediate |
+| `msgext-action-preview` | Action ME with a preview-and-edit flow before inserting the card | Node.js, C# | Intermediate |
+| `msgext-link-unfurling` | Basic link unfurling — shows a rich card when a registered domain URL is pasted | Node.js, C# | Intermediate |
+| `msgext-search-sso-config` | Search ME with a configuration page and Single Sign-On (SSO) | Node.js, C# | Advanced |
+| `msgext-search-auth-config` | Search ME with OAuth authentication flow | Node.js, C# | Advanced |
+| `msgext-ai-sentiment-analysis` | AI-powered sentiment analysis (positive / negative / neutral) on Teams chat messages using Azure OpenAI | Node.js | Advanced |
+| `msgext-unfurling-ac-loop-components` | Link unfurling using Adaptive Card loop components | Node.js, C# | Advanced |
+| `msgext-copilot-handoff` | Copilot plugin integration — hand off a query to Microsoft Copilot with a Northwind database backend | Node.js | Advanced |
+| `msgext-thirdparty-storage` | Drag-and-drop file upload with third-party cloud storage via link unfurling | Node.js | Advanced |
+| `msgext-expert-finder-js` | AI-powered candidate search by skills, location, and availability | Node.js | Advanced |
+
+<Note>
+  All samples require a Microsoft 365 tenant with custom app upload enabled and an Azure Bot resource. See the individual sample `README.md` for full prerequisites.
+</Note>
+
+## Copilot plugins
+
+Messaging extension search commands can be surfaced as **Microsoft Copilot plugins**, letting Copilot query your external data on behalf of the user using natural language. The `msgext-copilot-handoff` sample demonstrates this pattern with a Northwind database, showing how to declare plugin metadata in the app manifest and handle Copilot-initiated queries.
+
+<Tip>
+  To build a Copilot-ready messaging extension, add `"copilotEnabled": true` to the command definition in your app manifest and ensure your search results return well-structured Adaptive Cards.
+</Tip>
+
+## Explore by type
+
+<CardGroup cols={3}>
+  <Card title="Action extensions" icon="bolt" href="/messaging-extensions/action-extensions">
+    Collect user input via dialogs and post structured cards to conversations.
+  </Card>
+  <Card title="Search extensions" icon="magnifying-glass" href="/messaging-extensions/search-extensions">
+    Query external data and let users pick from a list of result cards.
+  </Card>
+  <Card title="Link unfurling" icon="link" href="/messaging-extensions/link-unfurling">
+    Automatically display rich previews when registered domain URLs are pasted.
+  </Card>
+</CardGroup>

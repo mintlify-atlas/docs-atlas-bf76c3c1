@@ -1,0 +1,214 @@
+---
+title: "In-meeting app samples"
+description: "Samples for Teams apps that run in the meeting side panel, meeting stage, and meeting details tab — including Live Share, polls, token management, and icon badging."
+---
+
+In-meeting apps run inside an active Teams meeting. They appear as a side panel beside the video grid, as a full shared stage that all participants see, or as a tab embedded in the meeting scheduling page. This guide covers the available samples and explains how to configure an app for meeting surfaces.
+
+## Registering an app for meetings
+
+Meeting apps declare their supported surfaces in the app manifest under `configurableTabs`. The `meetingSurfaces` array controls which meeting contexts the tab appears in.
+
+```json manifest.json
+{
+  "configurableTabs": [
+    {
+      "configurationUrl": "https://your-app.com/config",
+      "canUpdateConfiguration": true,
+      "scopes": ["groupChat"],
+      "meetingSurfaces": ["sidePanel", "meetingStage", "meetingDetailsTab"]
+    }
+  ]
+}
+```
+
+### Available meeting surfaces
+
+| Value | Where it appears |
+|---|---|
+| `sidePanel` | Narrow panel beside the video grid, opened from the app toolbar |
+| `meetingStage` | Full shared canvas visible to all participants simultaneously |
+| `meetingDetailsTab` | Tab on the meeting scheduling / details page |
+
+<Note>
+  To use `meetingStage`, the app must also declare `sidePanel`. The side panel provides the "Share to stage" button that participants use to bring the app to the full screen.
+</Note>
+
+## Side panel samples
+
+### meetings-sidepanel
+
+A side panel that uses the **Live Share SDK** to share real-time data between all participants. Demonstrates `LivePresence` and `LiveState` to synchronize an agenda or shared list without a custom backend.
+
+**Key features:**
+- Real-time data sharing with Live Share SDK
+- Participant presence tracking
+- Agenda management during the meeting
+
+### meetings-live-caption
+
+A configurable side panel tab that sends live captions using a **CART (Communication Access Real-time Translation) link**. The organizer configures the CART URL before the meeting; participants in the side panel can then type captions that appear in the meeting's live caption overlay.
+
+**Key features:**
+- CART link configuration via a configurable tab
+- Caption submission from the side panel during a live meeting
+- Improves meeting accessibility for participants who need captions
+
+<Tip>
+  Enable live captions in Teams meeting settings before testing this sample. CART captions must also be enabled by the meeting organizer from **More options > Language and speech > Turn on live captions**.
+</Tip>
+
+### meetings-audio-state
+
+Demonstrates the **Incoming Client Audio API**, which lets an in-meeting tab read and toggle the local participant's mute state. Useful for accessibility tools, push-to-talk experiences, or participant dashboards.
+
+**Key features:**
+- Read current mute/unmute state from the side panel
+- Toggle mute state programmatically
+- Uses `microsoftTeams.meeting.toggleIncomingClientAudio()`
+
+### meetings-token-app
+
+A token-based participation manager that ensures equitable speaking time during meetings. Participants request a speaking token from the side panel; the bot tracks the queue and advances the token to the next participant when the current speaker is done.
+
+**Key features:**
+- Token queue management in the side panel
+- Bot-backed turn coordination
+- Adaptive Card notifications when it is a participant's turn
+
+### meetings-app-icon-badging
+
+Shows how to use the **app icon badging API** to display a notification badge on the app's icon in the meeting toolbar. Useful for alerting participants to new activity without interrupting the meeting with a full notification.
+
+**Key features:**
+- Badge count display on the meeting toolbar icon
+- Update badge from bot events or user actions
+- Uses the app icon badging API in the Teams JS SDK
+
+## Meeting stage samples
+
+### meetings-stage-view
+
+A full shared meeting stage powered by **Live Share SDK**. All participants see the same content simultaneously. Demonstrates `LiveState` and `LiveEvent` for building synchronized collaborative experiences.
+
+**Key features:**
+- Live Share SDK with `LiveState` and `LiveEvent`
+- "Share to stage" flow from the side panel
+- Synchronized state across all participants
+
+### meetings-live-code-interview
+
+A collaborative code editor running on the meeting stage. Both the interviewer and the candidate see and edit the same code file in real time during a technical interview. Built with Live Share and a shared code editor component.
+
+**Key features:**
+- Real-time collaborative code editing on the meeting stage
+- Syntax highlighting and language selection
+- No backend required — state synchronized via Live Share
+
+### meetings-share-to-stage-signing
+
+A document review and signing workflow on the meeting stage. Participants can view a document shared to the stage and apply a signature directly in the meeting, without switching to another application.
+
+**Key features:**
+- Share documents to the meeting stage
+- In-meeting digital signing workflow
+- RSC permissions for meeting context access
+
+## Meeting details tab samples
+
+### meetings-details-tab
+
+An Adaptive Card poll embedded in the meeting details tab. Organizers set up poll questions before the meeting; participants submit responses. Results are aggregated and visible in the tab.
+
+**Key features:**
+- Configurable poll questions in the meeting details tab
+- Adaptive Card response collection
+- Result aggregation and display
+
+### meeting-recruitment-app
+
+An interview scenario app that surfaces candidate information and meeting context side by side. Uses the **meeting context API** to display the current participant list and maps it to candidate profiles stored in the app.
+
+**Key features:**
+- Meeting context API to retrieve participant details
+- Candidate profile display during interview meetings
+- Note-taking integrated with the meeting side panel
+
+## Live Share SDK basics
+
+Several samples above use the Live Share SDK. Install it in your project:
+
+```bash
+npm install @microsoft/live-share @microsoft/live-share-media
+```
+
+Initialize a Live Share session in a meeting tab:
+
+```javascript index.js
+import { LiveShareClient, LiveState } from "@microsoft/live-share";
+import { LiveShareHost } from "@microsoft/teams-js";
+
+const host = LiveShareHost.create();
+const client = new LiveShareClient(host);
+
+const schema = {
+  initialObjects: {
+    sharedState: LiveState,
+  },
+};
+
+const { container } = await client.joinContainer(schema);
+const { sharedState } = container.initialObjects;
+
+// Set state (visible to all participants)
+await sharedState.set({ agenda: ["Item 1", "Item 2"] });
+
+// Listen for state changes
+sharedState.on("stateChanged", (state, local) => {
+  console.log("New state:", state);
+});
+```
+
+<Note>
+  Live Share requires the app to be running inside an active Teams meeting. It does not work in pre-meeting or post-meeting contexts, or in the Teams desktop client before version 1.2.
+</Note>
+
+### Live Share classes
+
+| Class | Use case |
+|---|---|
+| `LivePresence` | Show which participants are connected and their current role or cursor position |
+| `LiveState` | Maintain a single shared value synchronized across all participants |
+| `LiveEvent` | Fire one-time signals such as reactions, cursor movements, or timer ticks |
+| `LiveTimer` | Run a synchronized countdown or elapsed-time timer visible to all |
+
+## Common patterns
+
+<AccordionGroup>
+  <Accordion title="Reading meeting context in a tab">
+    Call `microsoftTeams.meeting.getMeetingDetails()` to get the meeting ID, organizer information, and whether the meeting is currently active. This works in side panel and meeting stage contexts.
+
+    ```javascript context.js
+    microsoftTeams.meeting.getMeetingDetails((err, details) => {
+      if (!err) {
+        console.log("Meeting ID:", details.details.msGraphResourceId);
+        console.log("Organizer:", details.organizer.id);
+      }
+    });
+    ```
+  </Accordion>
+  <Accordion title="Getting the current participant list">
+    Use the bot's `TeamsInfo.getMeetingParticipant()` method or the Graph API `GET /communications/onlineMeetings/{meetingId}/participants` to retrieve the current participant roster and their roles.
+  </Accordion>
+  <Accordion title="Sharing an app to the meeting stage">
+    From within the side panel, call `microsoftTeams.meeting.shareAppContentToStage()` with the URL of the stage view to bring it to the shared canvas. All participants will see it immediately.
+
+    ```javascript share.js
+    microsoftTeams.meeting.shareAppContentToStage((err, result) => {
+      if (!err) {
+        console.log("Shared to stage:", result);
+      }
+    }, "https://your-app.com/stage");
+    ```
+  </Accordion>
+</AccordionGroup>

@@ -1,0 +1,57 @@
+---
+title: 'Bots overview'
+description: 'Explore bot samples for Microsoft Teams — covering conversation, Adaptive Cards, authentication, task modules, and AI-powered agents.'
+---
+
+Bots in Microsoft Teams are conversational interfaces powered by the Bot Framework or the Teams AI Library. They can respond to messages, react to events, and proactively reach out to users — all from within personal chats, group chats, and team channels.
+
+## Scopes
+
+A bot can be installed and used in three scopes:
+
+| Scope | Description |
+|---|---|
+| `personal` | One-on-one conversation between the user and the bot |
+| `groupChat` | Bot participates in a group chat alongside other users |
+| `team` | Bot is added to a channel and responds to @mentions or channel events |
+
+## Bot Framework v4 vs Teams AI Library
+
+The samples in this repository use **Bot Framework v4** (`botbuilder` package). This SDK is stable and fully supported, and is the right choice for most existing bots.
+
+<Note>
+  Microsoft has introduced the **Teams AI Library** as the recommended approach for new bot development. It reduces boilerplate, provides built-in AI primitives (prompts, actions, planners), and integrates natively with Azure OpenAI. Consider using the Teams AI Library for greenfield projects. See the [Teams AI Library documentation](https://learn.microsoft.com/en-us/microsoftteams/platform/teams-ai-library/teams-ai-library-overview) for details.
+</Note>
+
+## Available samples
+
+| Sample | Description | C# | JS | Python | Java | Level |
+|---|---|---|---|---|---|---|
+| `bot-conversation-quickstart` | Minimal bot that responds to messages — the simplest starting point | | ✓ | ✓ | | Beginner |
+| `bot-conversation` | Full conversation bot covering all Teams events, AI labels, citations, and read receipts | ✓ | ✓ | ✓ | ✓ | Intermediate |
+| `bot-message-reaction` | Bot that responds to emoji reactions added or removed on its messages | ✓ | ✓ | | | Beginner |
+| `bot-teams-authentication` | OAuthPrompt-based bot authentication flow using Azure Bot Service OAuth connections | ✓ | ✓ | ✓ | ✓ | Intermediate |
+| `bot-file-upload` | Bot that accepts and processes file attachments sent by users | ✓ | ✓ | | | Intermediate |
+| `bot-task-module` | Invoking dialogs (task modules) from hero cards and Adaptive Cards in a bot | ✓ | ✓ | ✓ | ✓ | Intermediate |
+| `bot-sequential-flow-adaptive-cards` | Incident management bot using sequential workflows and user-specific Adaptive Card views | ✓ | ✓ | | | Advanced |
+| `bot-type-ahead-search-adaptive-cards` | Static and dynamic typeahead search inputs inside Adaptive Cards | ✓ | ✓ | | | Intermediate |
+| `bot-proactive-messaging` | Sending proactive messages to users or channels without a prior conversation | ✓ | ✓ | ✓ | ✓ | Intermediate |
+| `bot-streaming` | Streaming token-by-token responses to the user for AI-style output | ✓ | ✓ | | | Advanced |
+| `agent-knowledge-hub` | AI agent that queries a knowledge base and surfaces results with citations | ✓ | ✓ | | | Advanced |
+
+## Explore by topic
+
+<CardGroup cols={2}>
+  <Card title="Conversation bot" icon="comments" href="/bots/conversation-bot">
+    Handle messages, member events, reactions, mentions, proactive messaging, and streaming responses.
+  </Card>
+  <Card title="Adaptive Cards" icon="table-cells" href="/bots/adaptive-cards">
+    Rich interactive cards with sequential workflows, typeahead search, user-specific views, and Universal Actions.
+  </Card>
+  <Card title="Authentication" icon="lock" href="/bots/authentication">
+    Add OAuth sign-in or silent SSO to your bot using Azure Bot Service connection settings.
+  </Card>
+  <Card title="Task modules" icon="window-maximize" href="/bots/task-modules">
+    Open modal dialogs from bot messages — URL-based iframes or Adaptive Card forms.
+  </Card>
+</CardGroup>

@@ -1,0 +1,176 @@
+---
+title: 'AI-powered samples'
+description: 'Explore AI integration samples for Microsoft Teams — covering Azure OpenAI, the Teams AI Library, Copilot plugins, semantic search, sentiment analysis, and meeting intelligence.'
+---
+
+The Microsoft Teams Samples repository includes a growing collection of AI-powered samples that demonstrate how to integrate large language models, semantic search, and Copilot extensibility into Teams apps. Samples span three main integration approaches.
+
+<CardGroup cols={3}>
+  <Card title="Azure OpenAI" icon="microchip-ai">
+    Call GPT models directly from bots and messaging extensions for text generation, embedding, sentiment analysis, and document comparison.
+  </Card>
+  <Card title="Teams AI Library" icon="robot">
+    The recommended SDK for new bot development. Provides native AI primitives — prompts, actions, planners — with less boilerplate than Bot Framework v4.
+  </Card>
+  <Card title="Copilot plugins" icon="plug">
+    Extend Microsoft 365 Copilot with custom data sources and actions using the Teams message extension plugin model.
+  </Card>
+</CardGroup>
+
+## Teams AI Library
+
+The Teams AI Library is the recommended approach for building new AI-enabled bots and agents in Teams. It wraps the Bot Framework SDK with opinionated abstractions for prompt management, action handling, and AI planner loops.
+
+<Note>
+  If you are starting a new bot project, use the Teams AI Library rather than raw Bot Framework v4. It reduces boilerplate and provides built-in support for Azure OpenAI, OpenAI, and custom AI backends. See the [migration guide](https://learn.microsoft.com/en-us/microsoftteams/platform/teams-ai-library/migrations/botbuilder/overview) if you are migrating an existing bot.
+</Note>
+
+Key advantages over raw Bot Framework SDK:
+
+- Declarative prompt templates with variable injection
+- Built-in action loop (planner → action → response)
+- Native streaming support for token-by-token responses
+- Adaptive Card action handling with minimal wiring
+
+## Available samples
+
+### Agents and knowledge
+
+<AccordionGroup>
+  <Accordion title="agent-knowledge-hub">
+    An intelligent guidance agent built with the Teams AI Library. Delivers personalized course recommendations and career planning advice by querying a structured knowledge base and surfacing results with citations.
+
+    **Available in:** C#, JavaScript, Python
+
+    The agent uses a retrieval-augmented pattern: user queries are matched against a knowledge base, relevant chunks are injected into the prompt context, and the model generates a grounded response with source citations.
+  </Accordion>
+  <Accordion title="msteams-chat-with-your-data">
+    Chat with your own data inside Teams. Uses Azure OpenAI and Azure Cognitive Search to answer questions over documents uploaded to a data store, with conversation history maintained across turns.
+
+    **Available in:** C#, JS
+  </Accordion>
+  <Accordion title="api-doc-search">
+    RAG-based (Retrieval-Augmented Generation) semantic search using Azure OpenAI embeddings and CosmosDB NoSQL as the vector store. Users ask natural language questions and get answers grounded in indexed API documentation.
+
+    **Available in:** JS
+  </Accordion>
+</AccordionGroup>
+
+### Meetings and transcripts
+
+<AccordionGroup>
+  <Accordion title="bot-ai-meeting-helper">
+    After a meeting ends, this bot uses Azure OpenAI to extract action items from the meeting transcript and sends a summary card to all attendees. Combines the Graph transcript API with GPT completion to produce structured output.
+
+    **Available in:** C#, JS
+  </Accordion>
+  <Accordion title="bot-meeting-ai-insights">
+    Uses the Graph API to retrieve AI-generated meeting insights for recorded meetings (topics discussed, key points, follow-ups) and surfaces them in a Teams bot conversation.
+
+    **Available in:** C#, JS
+  </Accordion>
+</AccordionGroup>
+
+### Messaging extensions with AI
+
+<AccordionGroup>
+  <Accordion title="msgext-ai-sentiment-analysis">
+    A messaging extension that runs sentiment analysis (positive, negative, or neutral) on selected Teams messages using Azure OpenAI. Users invoke the extension from the message actions menu (the three-dot icon), select a message, and receive an Adaptive Card with the sentiment result.
+
+    **Available in:** JS
+
+    Required environment variable: `SECRET_OPENAI_API_KEY` (or Azure OpenAI key). Model: `gpt-3.5-turbo` or later.
+  </Accordion>
+  <Accordion title="msgext-ai-doc-compliance-checker">
+    Compare proposal documents against compliance guidelines using Azure OpenAI. The messaging extension accepts a document attachment and returns a compliance report card highlighting gaps and suggestions.
+
+    **Available in:** C#, JS
+  </Accordion>
+  <Accordion title="msgext-expert-finder-js">
+    AI-powered candidate search. Users describe the skills, location, and availability they need; the extension uses Azure OpenAI to match the query against a people directory and returns ranked candidate cards.
+
+    **Available in:** JS
+  </Accordion>
+  <Accordion title="msgext-copilot-handoff">
+    A Copilot plugin for Microsoft 365 that queries a Northwind database. Demonstrates the full plugin pattern: declarative manifest, action definitions, and copilot handoff so users can continue the conversation in Microsoft 365 Copilot.
+
+    **Available in:** JS
+  </Accordion>
+</AccordionGroup>
+
+### Bots with semantic search
+
+<AccordionGroup>
+  <Accordion title="bot-ai-enterprise-search">
+    Semantic file search in a Teams bot powered by Azure OpenAI embeddings and Redis. An admin uploads files to the bot; the bot stores them in Azure Blob Storage and indexes their content as vector embeddings in Redis. Users then ask natural language questions and the bot retrieves and presents the most relevant passages using a GPT completion model.
+
+    **Available in:** JS
+
+    Architecture: Azure Blob Storage (file storage) → Azure OpenAI embeddings (vectorization) → Redis Enterprise with RediSearch (vector similarity) → GPT completion (answer generation).
+  </Accordion>
+</AccordionGroup>
+
+## Architecture overview
+
+```mermaid
+flowchart LR
+    User([Teams user]) --> ME[Messaging extension\nor bot]
+    ME --> AOI[Azure OpenAI\nGPT model]
+    ME --> VS[(Vector store\nRedis / CosmosDB)]
+    AOI --> ME
+    VS --> ME
+    ME --> User
+```
+
+## Required environment variables
+
+All AI samples share a common set of environment variables. Set these in your `.env` file or in the Teams Toolkit `env/.env.local.user` file.
+
+<CodeGroup>
+
+```bash .env (Node.js samples)
+# Azure OpenAI credentials
+AZURE_OPENAI_API_KEY=<your-azure-openai-key>
+AZURE_OPENAI_ENDPOINT=https://<your-resource>.openai.azure.com/
+AZURE_OPENAI_MODEL_ID=gpt-4o
+
+# For embedding-based samples (bot-ai-enterprise-search)
+EMBEDDING_MODEL_URL=https://<resource>.openai.azure.com/openai/deployments/<model>/embeddings?api-version=2023-03-15-preview
+COMPLETION_MODEL_URL=https://<resource>.openai.azure.com/openai/deployments/<model>
+REDIS_CONNECTION=redis://default:<password>@<host>:<port>
+AZURE_STORAGE_CONNECTION_STRING=DefaultEndpointsProtocol=https;AccountName=...
+
+# For sentiment analysis (msgext-ai-sentiment-analysis)
+SECRET_OPENAI_API_KEY=<your-openai-or-azure-openai-key>
+CHAT_COMPLETION_MODEL_NAME=gpt-3.5-turbo
+```
+
+```json teams toolkit (env/.env.local.user)
+{
+  "SECRET_AZURE_OPENAPI_KEY": "<your-azure-openai-key>",
+  "CHAT_COMPLETION_MODEL_NAME": "gpt-3.5-turbo"
+}
+```
+
+</CodeGroup>
+
+## Key Azure services used
+
+| Service | Role in samples |
+|---|---|
+| **Azure OpenAI** (GPT-4o, GPT-3.5-turbo) | Text generation, summarization, sentiment analysis, document comparison |
+| **Azure OpenAI embeddings** (text-embedding-ada-002) | Converting text to vectors for semantic similarity search |
+| **Azure Cognitive Search** | Managed vector and full-text search for RAG pipelines |
+| **Azure CosmosDB for NoSQL** | Vector store for `api-doc-search` RAG sample |
+| **Azure Cache for Redis** (Enterprise + RediSearch module) | Vector similarity search for `bot-ai-enterprise-search` |
+| **Azure Blob Storage** | File staging before embedding generation |
+
+## Teams AI Library migration
+
+If you have an existing bot built on the Bot Framework v4 SDK (`botbuilder` package) and want to adopt the Teams AI Library, Microsoft provides a step-by-step migration guide covering handler mapping, state management changes, and AI planner configuration.
+
+[View the migration guide](https://learn.microsoft.com/en-us/microsoftteams/platform/teams-ai-library/migrations/botbuilder/overview)
+
+<Tip>
+  The `agent-knowledge-hub` sample (available in C#, JavaScript, and Python) is the recommended starting point for new AI agent development using the Teams AI Library. It demonstrates the full agent loop: intent detection, knowledge retrieval, grounded response generation, and citation rendering.
+</Tip>

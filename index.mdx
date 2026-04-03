@@ -1,97 +1,68 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Microsoft Teams Samples"
+description: "A curated collection of task-focused Microsoft Teams app samples in C#, JavaScript, and TypeScript — covering tabs, bots, messaging extensions, meetings, and Graph API integrations."
 ---
 
-## Setting up
+Welcome to the Microsoft Teams Samples documentation. This repository contains 100+ working app samples that demonstrate every major capability of the Microsoft Teams developer platform. Whether you're building your first Teams app or exploring advanced scenarios like AI-powered bots and Live Share meetings, you'll find a reference implementation here.
 
-Get your documentation site up and running in minutes.
+<Note>
+  The Bot Framework SDK is being archived. For new bots, consider using the **Teams AI Library (Teams SDK)**, which reduces boilerplate and provides native AI capabilities. See the [migration guide](https://learn.microsoft.com/en-us/microsoftteams/platform/teams-ai-library/migrations/botbuilder/overview) for details.
+</Note>
 
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
+## Explore by capability
 
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Get Started" icon="rocket" href="/introduction">
+    Set up your environment and run your first Teams sample app in minutes.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Tabs" icon="browser" href="/tabs/overview">
+    Build personal tabs, channel tabs, and SSO-enabled tab experiences.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Bots" icon="robot" href="/bots/overview">
+    Create conversation bots with Adaptive Cards, authentication, and task modules.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Messaging Extensions" icon="magnifying-glass" href="/messaging-extensions/overview">
+    Add action and search commands that work from the Teams compose box.
   </Card>
-</Columns>
+  <Card title="Meetings & Calls" icon="video" href="/meetings/overview">
+    Build in-meeting apps, live captions, notifications, and transcript viewers.
+  </Card>
+  <Card title="Integrations" icon="plug" href="/integrations/graph-api">
+    Connect to Microsoft Graph, webhooks, connectors, and Azure OpenAI.
+  </Card>
+</CardGroup>
 
-## Create beautiful pages
+## Quick onboarding
 
-Everything you need to create world-class documentation.
+<Steps>
+  <Step title="Set up your environment">
+    Install Node.js 16+, the Teams Toolkit VS Code extension, and set up an M365 developer account. See [Environment Setup](/setup-environment) for details.
+  </Step>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/OfficeDev/Microsoft-Teams-Samples.git
+    cd Microsoft-Teams-Samples
+    ```
+  </Step>
+  <Step title="Run a sample">
+    Open any sample folder in VS Code with the Teams Toolkit extension installed, then press **F5** to launch the app in a Teams web client. See the [Quickstart](/quickstart) for a step-by-step walkthrough.
+  </Step>
+  <Step title="Explore more samples">
+    Browse samples by category using the sidebar navigation, or search the [Microsoft 365 Sample Solution Gallery](https://adoption.microsoft.com/en-us/sample-solution-gallery/?product=Teams) to find samples by scenario.
+  </Step>
+</Steps>
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+## Sample categories at a glance
 
-## Need inspiration?
+| Category | # Samples | Languages |
+|---|---|---|
+| Tabs | 28+ | C#, TypeScript, JavaScript |
+| Bots | 34+ | C#, JavaScript, Python, Java |
+| Messaging Extensions | 12+ | C#, JavaScript, Python |
+| Meetings & Calls | 18+ | C#, JavaScript |
+| Graph API | 17+ | C#, JavaScript |
+| Webhooks & Connectors | 5+ | C#, JavaScript |
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<Tip>
+  All samples include a `README.md` with step-by-step setup instructions, prerequisite lists, and screenshots. Start there when running a sample for the first time.
+</Tip>

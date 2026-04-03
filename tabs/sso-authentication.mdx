@@ -1,0 +1,258 @@
+---
+title: "SSO authentication"
+description: "Learn how to implement Azure AD single sign-on (SSO) in Microsoft Teams tabs, including the On-Behalf-Of flow, Nested App Authentication, and incremental permission requests."
+---
+
+Azure Active Directory (Azure AD) SSO lets your Teams tab sign users in silently — without a login popup — using the identity Teams already has for the user. When SSO succeeds, your tab receives an access token it can use to call Microsoft Graph or your own backend services.
+
+## How Teams tab SSO works
+
+<Steps>
+  <Step title="Tab requests a Teams token">
+    The tab calls `microsoftTeams.authentication.getAuthToken()`. Teams contacts Azure AD and returns a token scoped to your app.
+  </Step>
+  <Step title="Tab sends token to its backend">
+    The client token is forwarded to your server. The server uses the **On-Behalf-Of (OBO) flow** to exchange it for a token with higher permissions (e.g., `User.Read`, `Mail.Read`).
+  </Step>
+  <Step title="Backend calls Graph API">
+    The OBO token is used to call Microsoft Graph or other APIs on the user's behalf.
+  </Step>
+  <Step title="Consent fallback (if needed)">
+    If the user has not yet consented to the required scopes, the tab launches a consent popup using `microsoftTeams.authentication.authenticate()`.
+  </Step>
+</Steps>
+
+## tab-sso sample
+
+The `tab-sso` sample (`samples/tab-sso/nodejs/`) is the canonical reference for Azure AD SSO in Teams tabs. It demonstrates:
+
+1. Obtaining a client-side token with `getAuthToken()`
+2. Exchanging it server-side using the OBO flow
+3. Calling the Microsoft Graph `User.Read` and `profile` APIs
+4. Falling back to a consent popup when elevated permissions are required
+
+**Languages available:** Node.js
+
+### Setup overview
+
+The sample requires an Azure AD app registration configured to expose an API that Teams can call. The following sections walk through the required configuration.
+
+### Configuring the Azure AD app registration
+
+<Steps>
+  <Step title="Register a new application">
+    Go to [Microsoft Entra ID — App Registrations](https://go.microsoft.com/fwlink/?linkid=2083908) and select **New Registration**. Choose any supported account type and leave **Redirect URI** empty for now.
+  </Step>
+  <Step title="Add a redirect URI">
+    Under **Manage > Authentication**, add a **Single-page application** platform and set the redirect URI to:
+    ```
+    https://<your-tunnel-domain>/auth-end
+    ```
+  </Step>
+  <Step title="Create a client secret">
+    Under **Manage > Certificates & secrets**, create a new client secret. Copy the value — you will need it in your server configuration.
+  </Step>
+  <Step title="Add Graph permissions">
+    Under **Manage > API Permissions**, add delegated Microsoft Graph permissions: `email`, `offline_access`, `openid`, `profile`, and `User.Read`. Grant admin consent.
+  </Step>
+  <Step title="Expose an API">
+    Under **Manage > Expose an API**, set the Application ID URI to:
+    ```
+    api://<your-tunnel-domain>/<AppId>
+    ```
+    Add a scope named `access_as_user` with **Admins and users** consent. Then authorize the Teams client application IDs:
+    - `5e3ce6c0-2b1f-4285-8d4b-75ee78787346` (Teams web)
+    - `1fec8e78-bce4-4aaf-ab1b-5451cc387264` (Teams mobile/desktop)
+  </Step>
+  <Step title="Update the app manifest">
+    In `appManifest/manifest.json`, set the `webApplicationInfo` field:
+    ```json
+    "webApplicationInfo": {
+      "id": "{{AppId}}",
+      "resource": "api://<your-tunnel-domain>/{{AppId}}"
+    }
+    ```
+  </Step>
+</Steps>
+
+### Required environment variables
+
+Update `config/default.json` in the sample with:
+
+| Variable | Description |
+|---|---|
+| `tab.appId` | Azure AD Application (client) ID |
+| `tab.clientSecret` | Azure AD client secret |
+| `tab.applicationIdUri` | Application ID URI (`api://<domain>/<appId>`) |
+
+<Warning>
+  Never commit `clientSecret` to source control. Use environment variables or Azure Key Vault in production.
+</Warning>
+
+### Running the sample
+
+```bash
+npm install
+npm start
+```
+
+The server starts on port 3978. Expose it with your tunnel tool and upload the manifest to Teams.
+
+## getAuthToken: the SSO entry point
+
+```javascript sso-demo.js
+import * as microsoftTeams from "@microsoft/teams-js";
+
+await microsoftTeams.app.initialize();
+
+try {
+  // Request the Teams SSO token silently
+  const token = await microsoftTeams.authentication.getAuthToken();
+
+  // Send to backend for OBO exchange
+  const response = await fetch("/getProfileOnBehalfOf", {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${token}`,
+      "Content-Type": "application/json"
+    }
+  });
+
+  const profile = await response.json();
+  console.log("User profile:", profile);
+} catch (error) {
+  if (error.errorCode === "resourceRequiresConsent") {
+    // Launch consent popup for additional permissions
+    await microsoftTeams.authentication.authenticate({
+      url: `${window.location.origin}/auth/start`,
+      width: 600,
+      height: 535
+    });
+  }
+}
+```
+
+<Note>
+  `getAuthToken()` returns a token scoped only to your app's `access_as_user` scope. Your server must perform the OBO exchange to get tokens for Microsoft Graph.
+</Note>
+
+## tab-personal-sso-quickstart and tab-channel-group-sso-quickstart
+
+These quickstart samples (`samples/TeamsJS/tab-personal-sso-quickstart/` and `samples/TeamsJS/tab-channel-group-sso-quickstart/`) provide pre-configured SSO templates. They are the fastest way to get a working SSO tab running with Teams Toolkit.
+
+<Tabs>
+  <Tab title="Personal SSO quickstart">
+    **Location:** `samples/TeamsJS/tab-personal-sso-quickstart/`
+
+    **Languages:** C# (.NET Core), JavaScript, TypeScript
+
+    Open the folder in VS Code with Teams Toolkit installed and press **F5**. Teams Toolkit automatically provisions the Azure AD app registration and sets up all required configuration.
+  </Tab>
+  <Tab title="Channel/group SSO quickstart">
+    **Location:** `samples/TeamsJS/tab-channel-group-sso-quickstart/`
+
+    **Languages:** C# (.NET Core), JavaScript, TypeScript
+
+    Same one-step run experience as the personal SSO quickstart but configured for a channel tab with a configuration page.
+  </Tab>
+</Tabs>
+
+## Nested App Authentication (NAA)
+
+**Nested App Authentication (NAA)** is the modern replacement for the `getAuthToken()` + OBO flow for single-page applications. NAA uses MSAL.js with a broker (Teams acts as the broker) to acquire tokens directly on the client side, eliminating the need for a server-side OBO exchange.
+
+The `tab-nested-auth` sample (`samples/TeamsJS/tab-nested-auth/`) demonstrates NAA:
+
+```javascript Msal.js
+import * as msal from "@azure/msal-browser";
+import * as microsoftTeams from "@microsoft/teams-js";
+
+const msalConfig = {
+  auth: {
+    clientId: "{{clientId}}",
+    authority: "https://login.microsoftonline.com/common"
+  }
+};
+
+const msalInstance = new msal.PublicClientApplication(msalConfig);
+
+// NAA: acquire token silently through the Teams broker
+const tokenRequest = {
+  scopes: ["User.Read"],
+  account: msalInstance.getAllAccounts()[0]
+};
+
+try {
+  const result = await msalInstance.acquireTokenSilent(tokenRequest);
+  console.log("Access token:", result.accessToken);
+} catch (error) {
+  // Fall back to interactive login if silent acquisition fails
+  const result = await msalInstance.acquireTokenPopup(tokenRequest);
+}
+```
+
+**NAA requires** a `brk-<broker_application_id>://<your_domain>` redirect URI added to your Azure AD app registration's Single-page application platform.
+
+<Tip>
+  For new SPAs in Teams, prefer NAA over the traditional `getAuthToken()` + OBO pattern. NAA reduces server-side complexity and works consistently across Teams, Outlook, and Microsoft 365.
+</Tip>
+
+## tab-staggered-permission: incremental permission requests
+
+The `tab-staggered-permission` sample (`samples/tab-staggered-permission/nodejs/`) demonstrates **incremental consent** — only requesting Graph permissions when the user accesses a feature that needs them, rather than requesting all permissions at startup.
+
+The sample starts with just `User.Read` and prompts for `Mail.ReadBasic` and `User.ReadBasic.All` only when the user clicks the corresponding feature buttons.
+
+This pattern reduces consent fatigue and improves first-run conversion rates.
+
+```javascript staggered.js
+// Request permission only when needed
+async function getUserEmails() {
+  try {
+    const token = await microsoftTeams.authentication.getAuthToken();
+    const response = await fetch("/api/emails", {
+      headers: { "Authorization": `Bearer ${token}` }
+    });
+
+    if (response.status === 403) {
+      // Consent not yet granted — launch consent popup for this scope
+      await microsoftTeams.authentication.authenticate({
+        url: `${window.location.origin}/auth/start?scope=Mail.ReadBasic`,
+        width: 600,
+        height: 535
+      });
+    }
+  } catch (error) {
+    console.error("Failed to get emails:", error);
+  }
+}
+```
+
+**Languages available:** Node.js, C#
+
+## tab-external-auth: using an external identity provider
+
+The `tab-external-auth` sample (`samples/TeamsJS/tab-external-auth/`) demonstrates authenticating with a **non-Microsoft identity provider** (Google OAuth 2.0) from a Teams tab. The flow uses `microsoftTeams.authentication.authenticate()` to open an OAuth consent popup, then exchanges the resulting token for user information.
+
+Use this pattern when your app requires identities from Google, GitHub, Salesforce, or any other OAuth 2.0 provider.
+
+**Languages available:** Node.js, C#
+
+## Required Azure AD app registration values
+
+When configuring SSO samples, you will need these values from your Azure AD app registration:
+
+| Value | Where to find it |
+|---|---|
+| `MicrosoftAppId` | Overview page → Application (client) ID |
+| `MicrosoftAppPassword` | Certificates & secrets → client secret value |
+| `TabAppId` | Same as `MicrosoftAppId` for tab SSO |
+| `ApplicationIdUri` | Expose an API → Application ID URI |
+| `TenantId` | Overview page → Directory (tenant) ID |
+
+## Further reading
+
+- [Azure AD SSO for Teams tabs](https://learn.microsoft.com/microsoftteams/platform/tabs/how-to/authentication/tab-sso-overview)
+- [On-Behalf-Of flow](https://learn.microsoft.com/azure/active-directory/develop/v2-oauth2-on-behalf-of-flow)
+- [Nested app authentication](https://learn.microsoft.com/microsoftteams/platform/concepts/authentication/nested-authentication)
+- [MSAL.js documentation](https://learn.microsoft.com/azure/active-directory/develop/msal-overview)

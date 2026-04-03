@@ -1,0 +1,227 @@
+---
+title: 'Bot authentication'
+description: 'Add user sign-in to your Teams bot using OAuthPrompt dialogs, SSO, or third-party identity providers like Auth0.'
+---
+
+Teams bots can authenticate users in two ways: an **OAuth prompt** (interactive popup) or **SSO** (silent token exchange). Both rely on Azure Bot Service OAuth connection settings and the Bot Framework `OAuthPrompt` or SSO token flow.
+
+## Samples in this section
+
+| Sample | Description |
+|---|---|
+| `bot-teams-authentication` | OAuthPrompt-based sign-in with Microsoft Graph token display |
+| `bot-conversation-sso-quickstart` | Minimal SSO bot — the fastest path to a signed-in user |
+| `bot-auth0-adaptivecard` | Auth0 as the identity provider — displays name, email, and profile picture |
+| `app-complete-auth` | Demonstrates authentication in bot, tab, AND messaging extension together |
+
+---
+
+## Authentication flow overview
+
+<Steps>
+  <Step title="User triggers sign-in">
+    The user sends a message to the bot, or the bot proactively requests authentication. The bot initiates an `OAuthPrompt` dialog.
+  </Step>
+  <Step title="Bot sends an OAuthCard">
+    The OAuthCard contains a sign-in button that deep-links to the Azure Bot Service OAuth endpoint. Teams renders this as a native sign-in prompt.
+  </Step>
+  <Step title="User authenticates">
+    The user signs in through the identity provider's page. The result is sent back to Azure Bot Service, which stores the token.
+  </Step>
+  <Step title="Bot receives the token">
+    Azure Bot Service sends a `token/response` event to the bot. The bot retrieves the token and can use it to call APIs on the user's behalf.
+  </Step>
+</Steps>
+
+<Note>
+  Teams requires `token.botframework.com` to be listed in `validDomains` in your app manifest whenever you use the Bot Framework OAuth flow.
+</Note>
+
+---
+
+## SSO vs OAuthPrompt
+
+| | SSO | OAuthPrompt |
+|---|---|---|
+| User experience | Silent — no popup if already signed into Teams | Interactive popup window |
+| Token type | Microsoft Entra ID access token (on-behalf-of) | Token from any supported identity provider |
+| Setup complexity | Lower (no OAuth connection required) | Higher (requires Azure Bot Service connection) |
+| Identity providers | Microsoft Entra ID only | Microsoft Entra ID, GitHub, Uber, Auth0, and others |
+| Best for | Accessing Microsoft 365 APIs (Graph) | Third-party identity providers or multi-tenant scenarios |
+
+---
+
+## bot-teams-authentication: OAuthPrompt flow
+
+`bot-teams-authentication` uses Bot Framework's `OAuthPrompt` component to manage the full sign-in dialog lifecycle. The bot also handles the `teamsSso` invoke activity that Teams sends instead of a standard OAuth event.
+
+### Required Azure Bot Service OAuth connection settings
+
+Before running the sample, create an OAuth connection in your Azure Bot resource:
+
+1. In the Azure portal, open your Azure Bot resource
+2. Go to **Settings > Configuration > OAuth Connection Settings**
+3. Select **Add** and configure:
+   - **Name** — this is your `ConnectionName` (e.g., `MyTeamsAuthConnection`)
+   - **Service Provider** — Microsoft Entra ID v2
+   - **Client ID** and **Client Secret** — from your Entra ID app registration
+   - **Scopes** — `User.Read openid profile`
+
+### Environment variables
+
+```bash
+MicrosoftAppId=<your-app-id>
+MicrosoftAppPassword=<your-client-secret>
+MicrosoftAppTenantId=<your-tenant-id>
+MicrosoftAppType=MultiTenant
+ConnectionName=<your-oauth-connection-name>
+```
+
+### OAuthPrompt dialog setup
+
+```javascript
+const { OAuthPrompt, WaterfallDialog, DialogSet, DialogTurnStatus } = require('botbuilder-dialogs');
+const { ActivityHandler } = require('botbuilder');
+
+const OAUTH_PROMPT = 'OAuthPrompt';
+const WATERFALL_DIALOG = 'WaterfallDialog';
+
+class AuthBot extends ActivityHandler {
+    constructor(conversationState, userState) {
+        super();
+
+        this.conversationState = conversationState;
+        this.dialogState = conversationState.createProperty('DialogState');
+
+        this.dialogs = new DialogSet(this.dialogState);
+
+        // Add the OAuthPrompt — ConnectionName must match your Azure Bot Service setting
+        this.dialogs.add(new OAuthPrompt(OAUTH_PROMPT, {
+            connectionName: process.env.ConnectionName,
+            text: 'Please sign in to continue.',
+            title: 'Sign in',
+            timeout: 300000
+        }));
+
+        this.dialogs.add(new WaterfallDialog(WATERFALL_DIALOG, [
+            this.promptStep.bind(this),
+            this.loginStep.bind(this)
+        ]));
+
+        this.onMessage(async (context, next) => {
+            const dc = await this.dialogs.createContext(context);
+            await dc.continueDialog();
+            if (!context.responded) {
+                await dc.beginDialog(WATERFALL_DIALOG);
+            }
+            await next();
+        });
+
+        // Teams sends an Invoke activity instead of the Event activity used by other channels
+        this.onTokenResponseEvent(async (context, next) => {
+            const dc = await this.dialogs.createContext(context);
+            await dc.continueDialog();
+            await next();
+        });
+    }
+
+    async promptStep(step) {
+        return await step.beginDialog(OAUTH_PROMPT);
+    }
+
+    async loginStep(step) {
+        const tokenResponse = step.result;
+        if (tokenResponse?.token) {
+            await step.context.sendActivity('You are now signed in.');
+            // Use tokenResponse.token to call Microsoft Graph or other APIs
+        } else {
+            await step.context.sendActivity('Sign-in was not successful. Please try again.');
+        }
+        return await step.endDialog();
+    }
+
+    async run(context) {
+        await super.run(context);
+        await this.conversationState.saveChanges(context);
+    }
+}
+```
+
+<Warning>
+  Teams sends an `Invoke` activity (not an `Event` activity) when the OAuth token is ready. If you subclass `TeamsActivityHandler`, this is handled automatically. If you subclass `ActivityHandler` directly, you must forward the invoke to the dialog manually.
+</Warning>
+
+### OAuth experience by client
+
+The sign-in UI differs between Teams clients:
+
+- **Teams Desktop** — native popup dialog
+- **Teams Web (browser)** — sign-in rendered inside an Adaptive Card
+
+---
+
+## bot-conversation-sso-quickstart: silent SSO
+
+`bot-conversation-sso-quickstart` demonstrates the Teams SSO flow without any OAuthPrompt dialog. Teams exchanges the user's existing Entra ID token silently:
+
+1. The bot returns a `412` invoke response requesting a token
+2. Teams presents a consent dialog on first use, then silently provides the token on subsequent calls
+3. The bot calls the OBO (on-behalf-of) endpoint to exchange the token for a Graph-scoped token
+
+<Tip>
+  SSO requires the `webApplicationInfo` section in your app manifest. Set `resource` to your app's API URI (e.g., `api://<your-ngrok-domain>/<your-app-id>`).
+</Tip>
+
+---
+
+## bot-auth0-adaptivecard: Auth0 identity provider
+
+`bot-auth0-adaptivecard` replaces Entra ID with Auth0 as the identity provider. After the user authenticates, the bot retrieves their profile from Auth0 and displays it in an Adaptive Card:
+
+```javascript
+// After receiving the token from the OAuthPrompt:
+const profile = await fetchAuth0Profile(tokenResponse.token);
+
+const card = {
+    type: 'AdaptiveCard',
+    body: [
+        { type: 'Image', url: profile.picture, size: 'Medium', style: 'Person' },
+        { type: 'TextBlock', text: profile.name, weight: 'Bolder' },
+        { type: 'TextBlock', text: profile.email, isSubtle: true }
+    ],
+    $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
+    version: '1.5'
+};
+
+await context.sendActivity({ attachments: [CardFactory.adaptiveCard(card)] });
+```
+
+To use Auth0, configure the Azure Bot Service OAuth connection with:
+- **Service Provider**: Generic OAuth 2
+- **Authorization URL**: `https://<your-auth0-domain>/authorize`
+- **Token URL**: `https://<your-auth0-domain>/oauth/token`
+- **Scopes**: `openid profile email`
+
+---
+
+## app-complete-auth: authentication across bot, tab, and messaging extension
+
+`app-complete-auth` is a single app that implements authentication in three different extension points:
+
+- The **bot** uses OAuthPrompt
+- The **tab** uses Teams JS SDK `authentication.authenticate()`
+- The **messaging extension** uses `composeExtension/query` with SSO
+
+This sample is useful for understanding how the same Azure Bot Service OAuth connection can be reused across extension types, and how the token lifecycle differs between them.
+
+<AccordionGroup>
+  <Accordion title="Bot authentication in app-complete-auth">
+    Uses OAuthPrompt with a WaterfallDialog — identical to the `bot-teams-authentication` pattern above.
+  </Accordion>
+  <Accordion title="Tab authentication in app-complete-auth">
+    Uses the Teams JS SDK to pop a login window, then passes the token back to the tab via `microsoftTeams.authentication.notifySuccess()`.
+  </Accordion>
+  <Accordion title="Messaging extension authentication in app-complete-auth">
+    Returns a `401` composeExtension response with a `silentAuth` suggestion. If silent SSO succeeds, the token is included in subsequent invoke calls.
+  </Accordion>
+</AccordionGroup>

@@ -1,0 +1,217 @@
+---
+title: "Action messaging extensions"
+description: "Build action commands that open task module dialogs, collect user input, and post Adaptive Cards to Microsoft Teams conversations."
+---
+
+Action messaging extension commands open a **task module dialog** when invoked. The user fills in a form (or interacts with a web view), and your bot processes the submission and posts a card to the conversation or compose box.
+
+Users can invoke action commands from three entry points:
+
+- The compose box (**+** icon or **...** in the compose toolbar)
+- The command bar at the top of Teams (with `@` mention)
+- The message **...** context menu (to act on an existing message)
+
+## Samples
+
+| Sample | Description | Languages |
+|---|---|---|
+| `msgext-action-quickstart` | Minimal action ME — single command, returns a hero card | Node.js |
+| `msgext-action` | Multiple command types: Create Card, Fetch Roster, Adaptive Card, Web View, HTML | Node.js, C#, Python |
+| `msgext-action-preview` | Preview-and-edit flow: users review the card before it is posted | Node.js, C# |
+
+## How action commands work
+
+<Steps>
+  <Step title="User invokes the command">
+    The user selects your action command from the compose box, command bar, or message context menu.
+  </Step>
+  <Step title="Teams sends composeExtension/fetchTask">
+    Teams calls your bot with an activity of type `composeExtension/fetchTask`. Your bot responds with a `task` object that defines the dialog — either an Adaptive Card or a URL to a web view.
+  </Step>
+  <Step title="User submits the form">
+    The user fills in the task module and clicks **Submit**. Teams sends a `composeExtension/submitAction` activity to your bot with the form values.
+  </Step>
+  <Step title="Bot returns a card">
+    Your bot processes the input and returns a `composeExtension` response containing an attachment. Teams inserts the card into the compose box for the user to send, or posts it directly to the conversation.
+  </Step>
+</Steps>
+
+## App manifest configuration
+
+Declare action commands in the `composeExtensions` section of your `manifest.json`:
+
+```json manifest.json
+{
+  "composeExtensions": [
+    {
+      "botId": "<<YOUR-BOT-ID>>",
+      "commands": [
+        {
+          "id": "createCard",
+          "type": "action",
+          "title": "Create card",
+          "description": "Compose a new card and post it to the conversation",
+          "context": ["compose", "commandBox"],
+          "fetchTask": false,
+          "parameters": [
+            {
+              "name": "title",
+              "title": "Card title",
+              "description": "The title of the card",
+              "inputType": "text"
+            },
+            {
+              "name": "subTitle",
+              "title": "Subtitle",
+              "description": "Card subtitle",
+              "inputType": "text"
+            },
+            {
+              "name": "text",
+              "title": "Text",
+              "description": "Card body text",
+              "inputType": "textarea"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+Set `"fetchTask": true` when you need to render a custom Adaptive Card or web view in the dialog instead of the auto-generated form.
+
+<Note>
+  To allow the command from the message context menu, add `"message"` to the `context` array. Your bot will receive the full message object as a parameter.
+</Note>
+
+## Code example: handling fetchTask and submitAction
+
+<CodeGroup>
+
+```javascript bots/teamsMessagingExtensionsActionBot.js
+const { TeamsActivityHandler, CardFactory } = require('botbuilder');
+
+class TeamsMessagingExtensionsActionBot extends TeamsActivityHandler {
+  // Called when Teams needs to show the task module dialog
+  async handleTeamsMessagingExtensionFetchTask(context, action) {
+    return {
+      task: {
+        type: 'continue',
+        value: {
+          width: 500,
+          height: 450,
+          title: 'Create card',
+          card: CardFactory.adaptiveCard({
+            $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
+            type: 'AdaptiveCard',
+            version: '1.4',
+            body: [
+              { type: 'Input.Text', id: 'title', label: 'Title', isRequired: true },
+              { type: 'Input.Text', id: 'subTitle', label: 'Subtitle' },
+              { type: 'Input.Text', id: 'text', label: 'Body text', isMultiline: true }
+            ],
+            actions: [{ type: 'Action.Submit', title: 'Submit' }]
+          })
+        }
+      }
+    };
+  }
+
+  // Called when the user submits the task module form
+  async handleTeamsMessagingExtensionSubmitAction(context, action) {
+    const { title, subTitle, text } = action.data;
+
+    const heroCard = CardFactory.heroCard(title, text, [], {
+      subtitle: subTitle
+    });
+
+    return {
+      composeExtension: {
+        type: 'result',
+        attachmentLayout: 'list',
+        attachments: [heroCard]
+      }
+    };
+  }
+}
+
+module.exports.TeamsMessagingExtensionsActionBot = TeamsMessagingExtensionsActionBot;
+```
+
+</CodeGroup>
+
+## Receiving a message as a parameter
+
+When a user invokes your action command from the message **...** menu, the `action.messagePayload` object contains the full message that was acted on. Use this to process the message content — for example, to translate it, summarize it, or analyze its sentiment.
+
+```javascript bots/teamsMessagingExtensionsActionBot.js
+async handleTeamsMessagingExtensionFetchTask(context, action) {
+  if (action.messagePayload) {
+    // The user invoked from the message context menu
+    const messageText = action.messagePayload.body.content;
+    // Use messageText to pre-populate your dialog or process directly
+  }
+  // ... return task
+}
+```
+
+## Task module dialog dimensions
+
+Control the size of the dialog with `width` and `height` in the `task.value` object. Values can be a number (pixels) or one of the named sizes: `"small"`, `"medium"`, or `"large"`.
+
+```javascript bots/teamsMessagingExtensionsActionBot.js
+return {
+  task: {
+    type: 'continue',
+    value: {
+      width: 'medium',   // 'small' | 'medium' | 'large' | number
+      height: 'medium',
+      title: 'My dialog',
+      url: 'https://your-app.example.com/taskmodule'
+    }
+  }
+};
+```
+
+## Preview and edit flow (msgext-action-preview)
+
+The `msgext-action-preview` sample shows how to let users **preview** the card before posting it. Return `type: 'botMessagePreview'` from `handleTeamsMessagingExtensionSubmitAction`. Teams then renders the card in a preview pane with **Send** and **Edit** buttons.
+
+```javascript bots/teamsMessagingExtensionsActionBot.js
+async handleTeamsMessagingExtensionSubmitAction(context, action) {
+  if (action.botMessagePreviewAction === 'send') {
+    // User confirmed — post the card to the conversation
+    await context.sendActivity({ attachments: [action.botActivityPreview[0].attachments[0]] });
+    return {};
+  }
+
+  if (action.botMessagePreviewAction === 'edit') {
+    // User clicked Edit — show the task module again with prefilled values
+    return { task: { type: 'continue', value: { /* ... */ } } };
+  }
+
+  // First submission — return preview
+  const heroCard = CardFactory.heroCard(action.data.title, action.data.text);
+  return {
+    composeExtension: {
+      type: 'botMessagePreview',
+      activityPreview: {
+        type: 'message',
+        attachments: [heroCard]
+      }
+    }
+  };
+}
+```
+
+<Warning>
+  `botMessagePreview` is only supported in channel and group chat contexts, not in personal (1:1) conversations.
+</Warning>
+
+## Further reading
+
+- [Define action commands](https://learn.microsoft.com/microsoftteams/platform/messaging-extensions/how-to/action-commands/define-action-command)
+- [Respond to action commands](https://learn.microsoft.com/microsoftteams/platform/messaging-extensions/how-to/action-commands/respond-to-task-module-submit)
+- [Bot Framework SDK](https://dev.botframework.com)

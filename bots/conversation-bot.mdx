@@ -1,0 +1,366 @@
+---
+title: 'Conversation bot'
+description: 'Build Teams bots that handle messages, member events, reactions, @mentions, proactive messages, and streaming responses using Bot Framework v4.'
+---
+
+Conversation bots communicate with users through text, cards, and interactive elements. The samples in this section cover the full range of conversation events available in Teams — from a one-message quickstart through advanced patterns like RSC-based channel monitoring and token streaming.
+
+## Samples in this section
+
+| Sample | Description | Scope |
+|---|---|---|
+| `bot-conversation-quickstart` | Minimal bot — the fastest path to a working Teams bot | personal, groupChat, team |
+| `bot-conversation` | Full-featured bot covering all Teams conversation events | personal, groupChat, team |
+| `bot-message-reaction` | Responds when a user adds or removes an emoji reaction | personal, groupChat, team |
+| `bot-receive-channel-messages-withRSC` | Captures every channel message without requiring an @mention (RSC) | team |
+| `bot-proactive-messaging` | Sends messages to users or channels without a prior incoming message | personal, team |
+| `bot-streaming` | Streams token-by-token AI responses so the user sees output as it is generated | personal |
+
+---
+
+## Quickstart: bot-conversation-quickstart
+
+`bot-conversation-quickstart` is the simplest possible Teams bot. It responds to any message with a plain text reply and handles the `onMembersAdded` welcome event. Use it to validate your local development setup before exploring more complex samples.
+
+<Steps>
+  <Step title="Clone and install">
+    ```bash
+    git clone https://github.com/OfficeDev/Microsoft-Teams-Samples.git
+    cd samples/bot-conversation-quickstart/nodejs
+    npm install
+    ```
+  </Step>
+  <Step title="Configure environment variables">
+    Copy `.env.sample` to `.env` and fill in the values from your Azure Bot registration:
+    ```bash
+    MicrosoftAppId=<your-app-id>
+    MicrosoftAppPassword=<your-app-password>
+    MicrosoftAppTenantId=<your-tenant-id>
+    MicrosoftAppType=<SingleTenant or MultiTenant>
+    ```
+  </Step>
+  <Step title="Start a tunnel">
+    ```bash
+    ngrok http 3978 --host-header="localhost:3978"
+    ```
+    Set the messaging endpoint in Azure Bot Service to `https://<tunnel-id>.ngrok-free.app/api/messages`.
+  </Step>
+  <Step title="Run and upload">
+    ```bash
+    npm start
+    ```
+    Upload the `appManifest/manifest.zip` to Teams via **Apps > Manage your apps > Upload an app**.
+  </Step>
+</Steps>
+
+---
+
+## Full sample: bot-conversation
+
+`bot-conversation` demonstrates every Teams conversation event type. It covers message handling, member lifecycle events, channel events, reactions, read receipts, and AI message formatting — all in a single bot.
+
+### Supported events
+
+<AccordionGroup>
+  <Accordion title="onMessage">
+    Fired when a user sends a message to the bot. Strip the @mention from the message text before processing:
+    ```javascript
+    this.onMessage(async (context, next) => {
+        TurnContext.removeRecipientMention(context.activity);
+        const text = context.activity.text.trim().toLowerCase();
+        // route to handler based on text
+        await next();
+    });
+    ```
+  </Accordion>
+  <Accordion title="onMembersAdded / onMembersRemoved">
+    Fired when users join or leave the conversation. Useful for sending welcome messages:
+    ```javascript
+    this.onMembersAddedActivity(async (context, next) => {
+        for (const member of context.activity.membersAdded || []) {
+            if (member.id !== context.activity.recipient.id) {
+                await context.sendActivity(`Welcome, ${member.givenName}!`);
+            }
+        }
+        await next();
+    });
+    ```
+  </Accordion>
+  <Accordion title="onTeamsTeamRenamed / channel events">
+    Teams-specific events are handled by overriding named methods on `TeamsActivityHandler`:
+    - `onTeamsChannelCreated` — new channel created
+    - `onTeamsChannelRenamed` — channel renamed
+    - `onTeamsChannelDeleted` — channel deleted
+    - `onTeamsChannelRestored` — channel restored
+    - `onTeamsTeamRenamed` — team renamed
+  </Accordion>
+  <Accordion title="onReactionsAdded / onReactionsRemoved">
+    Fired when users add or remove emoji reactions to bot messages:
+    ```javascript
+    this.onReactionsAdded(async (context) => {
+        for (const reaction of context.activity.reactionsAdded || []) {
+            await context.sendActivity(
+                `You reacted with '${reaction.type}' to message '${context.activity.replyToId}'`
+            );
+        }
+    });
+    ```
+  </Accordion>
+  <Accordion title="onTeamsReadReceiptEvent (personal scope)">
+    Fires when a user reads a message the bot sent in a personal conversation. Use this to track whether members have read a broadcast message:
+    ```javascript
+    this.onTeamsReadReceiptEvent(async (readReceiptInfo, turnContext, next) => {
+        if (readReceiptInfo.isMessageRead(storedMessageId)) {
+            // user has read the message
+        }
+    });
+    ```
+    <Note>Read receipts are only available in the personal scope.</Note>
+  </Accordion>
+  <Accordion title="Message edit / delete events">
+    - `onTeamsMessageEditEvent` — user edited a message in chat
+    - `onTeamsMessageSoftDeleteEvent` — user soft-deleted a message
+    - `onTeamsMessageUndeleteEvent` — user restored a soft-deleted message
+  </Accordion>
+</AccordionGroup>
+
+### AI message formatting features
+
+`bot-conversation` demonstrates four AI-specific message decorations that appear in the Teams client:
+
+<Tabs>
+  <Tab title="AI label">
+    Mark a message as AI-generated. Teams displays a small label next to the message:
+    ```javascript
+    await context.sendActivity({
+        type: 'message',
+        text: 'This response was generated by AI.',
+        entities: [{
+            type: 'https://schema.org/Message',
+            '@type': 'Message',
+            '@context': 'https://schema.org',
+            additionalType: ['AIGeneratedContent']
+        }]
+    });
+    ```
+  </Tab>
+  <Tab title="Citations">
+    Attach inline citations that users can expand to see the source:
+    ```javascript
+    await context.sendActivity({
+        type: 'message',
+        text: 'Here is the answer [1].',
+        entities: [{
+            type: 'https://schema.org/Message',
+            '@type': 'Message',
+            '@context': 'https://schema.org',
+            citation: [{
+                '@type': 'Claim',
+                position: 1,
+                appearance: {
+                    '@type': 'DigitalDocument',
+                    name: 'Source document',
+                    url: 'https://example.com/source',
+                    abstract: 'Excerpt from the source.'
+                }
+            }]
+        }]
+    });
+    ```
+  </Tab>
+  <Tab title="Feedback buttons">
+    Enable thumbs-up / thumbs-down buttons so users can rate the bot's response:
+    ```javascript
+    await context.sendActivity({
+        type: 'message',
+        text: 'Does this answer your question?',
+        channelData: { feedbackLoopEnabled: true }
+    });
+    ```
+  </Tab>
+  <Tab title="Sensitivity label">
+    Display a confidentiality label on the message:
+    ```javascript
+    await context.sendActivity({
+        type: 'message',
+        text: 'This information is confidential.',
+        entities: [{
+            type: 'https://schema.org/Message',
+            '@type': 'Message',
+            '@context': 'https://schema.org',
+            usageInfo: {
+                '@type': 'CreativeWork',
+                name: 'Confidential \\ Contoso FTE',
+                description: 'Only accessible to Contoso FTE'
+            }
+        }]
+    });
+    ```
+  </Tab>
+</Tabs>
+
+### Handling @mentions
+
+Teams prepends the bot's @mention to the message text. Remove it before processing to avoid matching on it:
+
+```javascript
+this.onMessage(async (context, next) => {
+    TurnContext.removeRecipientMention(context.activity);
+    const text = context.activity.text.trim().toLowerCase();
+    if (text.includes('hello')) {
+        await context.sendActivity('Hi there!');
+    }
+    await next();
+});
+```
+
+To mention a user back in your reply:
+
+```javascript
+const mention = {
+    mentioned: context.activity.from,
+    text: `<at>${context.activity.from.name}</at>`,
+    type: 'mention'
+};
+const reply = MessageFactory.text(`Hi ${mention.text}`);
+reply.entities = [mention];
+await context.sendActivity(reply);
+```
+
+### Basic TeamsActivityHandler structure
+
+```javascript
+const { TeamsActivityHandler, TurnContext } = require('botbuilder');
+
+class MyBot extends TeamsActivityHandler {
+    constructor() {
+        super();
+
+        this.onMessage(async (context, next) => {
+            TurnContext.removeRecipientMention(context.activity);
+            await context.sendActivity('You said: ' + context.activity.text);
+            await next();
+        });
+
+        this.onMembersAddedActivity(async (context, next) => {
+            for (const member of context.activity.membersAdded || []) {
+                if (member.id !== context.activity.recipient.id) {
+                    await context.sendActivity('Welcome!');
+                }
+            }
+            await next();
+        });
+    }
+}
+
+module.exports.MyBot = MyBot;
+```
+
+---
+
+## Registering a bot
+
+<Steps>
+  <Step title="Register an app in Microsoft Entra ID">
+    Go to [Microsoft Entra ID App Registrations](https://entra.microsoft.com) and create a new registration. Note the **Application (client) ID** and create a **client secret**.
+  </Step>
+  <Step title="Create an Azure Bot resource">
+    In the Azure portal, create an **Azure Bot** resource. Select **Use existing app registration** and enter your app ID. Enable the **Microsoft Teams channel**.
+  </Step>
+  <Step title="Set the messaging endpoint">
+    In the bot's **Configuration** blade, set the messaging endpoint to:
+    ```
+    https://<your-tunnel-domain>/api/messages
+    ```
+  </Step>
+  <Step title="Configure environment variables">
+    ```bash
+    MicrosoftAppId=<Application (client) ID>
+    MicrosoftAppPassword=<client secret>
+    MicrosoftAppTenantId=<Directory (tenant) ID>
+    ```
+  </Step>
+</Steps>
+
+---
+
+## Channel messages with RSC (bot-receive-channel-messages-withRSC)
+
+By default, a bot in a channel only receives messages that directly @mention it. With **Resource-Specific Consent (RSC)**, you can grant the bot permission to receive every message in a channel without being mentioned.
+
+Add the RSC permission to your app manifest:
+
+```json
+{
+  "webApplicationInfo": {
+    "id": "<your-app-id>",
+    "resource": "https://RscBasedStoreApp"
+  },
+  "authorization": {
+    "permissions": {
+      "resourceSpecific": [
+        {
+          "name": "ChannelMessage.Read.Group",
+          "type": "Application"
+        }
+      ]
+    }
+  }
+}
+```
+
+<Warning>
+  RSC permissions require explicit user consent when installing the app to a team. The permission scope is per-team, not tenant-wide.
+</Warning>
+
+---
+
+## Proactive messaging (bot-proactive-messaging)
+
+Proactive messaging lets the bot send a message to a user or channel without waiting for the user to initiate the conversation.
+
+```javascript
+// Store the conversation reference when the user first messages the bot
+const ref = TurnContext.getConversationReference(context.activity);
+
+// Later, send a proactive message using the stored reference
+await adapter.continueConversationAsync(appId, ref, async (proactiveContext) => {
+    await proactiveContext.sendActivity('This is a proactive message!');
+});
+```
+
+<Tip>
+  Store conversation references in a database so you can send proactive messages even after the bot restarts.
+</Tip>
+
+---
+
+## Streaming responses (bot-streaming)
+
+`bot-streaming` demonstrates streaming a bot response token-by-token, mimicking the experience of AI chat interfaces. The bot sends partial updates to the same message as it generates output.
+
+```javascript
+const { ActivityFactory } = require('botbuilder');
+
+// Send an initial streaming activity
+const streamingActivity = ActivityFactory.fromObject({
+    type: 'typing',
+    channelData: { streamType: 'streaming', streamSequence: 1 }
+});
+await context.sendActivity(streamingActivity);
+
+// Update with each chunk
+for (const chunk of chunks) {
+    await context.sendActivity({
+        type: 'message',
+        text: chunk,
+        channelData: { streamType: 'streaming', streamId: streamId }
+    });
+}
+```
+
+---
+
+## Message reactions (bot-message-reaction)
+
+`bot-message-reaction` shows how to track which messages users react to and log or respond to those reactions. It uses the same `onReactionsAdded` / `onReactionsRemoved` handlers shown above, but stores message IDs to correlate reactions back to the original message content.

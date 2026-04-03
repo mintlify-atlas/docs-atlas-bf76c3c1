@@ -1,0 +1,320 @@
+---
+title: "Setup environment"
+description: "Install and configure every tool you need to run Microsoft Teams samples locally, including Node.js, Teams Toolkit, tunneling, and Azure resources."
+---
+
+This guide walks you through setting up a complete local development environment for the Microsoft Teams Samples repository. Follow the sections relevant to the samples you want to run — not all tools are required for every sample.
+
+<Tip>
+  If you use the **Teams Toolkit F5 flow**, it handles Azure AD app registration, bot registration, and tunnel setup automatically. You still need Node.js, VS Code, and an M365 account, but you can skip the Azure portal steps for most samples.
+</Tip>
+
+## Required tools
+
+### Node.js
+
+Most samples in the repository are written in JavaScript or TypeScript and require Node.js.
+
+**Minimum version:** 16.14.2
+
+<CodeGroup>
+
+```bash macOS (Homebrew)
+brew install node
+```
+
+```bash Windows (winget)
+winget install OpenJS.NodeJS.LTS
+```
+
+```bash Linux (apt)
+curl -fsSL https://deb.nodesource.com/setup_lts.x | sudo -E bash -
+sudo apt-get install -y nodejs
+```
+
+</CodeGroup>
+
+Verify the installation:
+
+```bash
+node --version
+npm --version
+```
+
+### .NET SDK (C# samples)
+
+C# samples require the .NET SDK 6.0 or higher.
+
+**Minimum version:** 6.0
+
+<CodeGroup>
+
+```bash macOS
+brew install --cask dotnet-sdk
+```
+
+```bash Windows
+winget install Microsoft.DotNet.SDK.8
+```
+
+```bash Linux
+sudo apt-get install -y dotnet-sdk-8.0
+```
+
+</CodeGroup>
+
+Verify:
+
+```bash
+dotnet --version
+```
+
+### Java (Java samples)
+
+A small number of samples have Java implementations.
+
+**Minimum version:** Java 11
+
+<CodeGroup>
+
+```bash macOS (Homebrew)
+brew install openjdk@11
+```
+
+```bash Windows (winget)
+winget install Microsoft.OpenJDK.11
+```
+
+```bash Linux (apt)
+sudo apt-get install -y openjdk-11-jdk
+```
+
+</CodeGroup>
+
+Verify:
+
+```bash
+java -version
+```
+
+### Python (Python samples)
+
+Some bot samples include Python implementations.
+
+**Minimum version:** Python 3.8
+
+<CodeGroup>
+
+```bash macOS (Homebrew)
+brew install python@3.11
+```
+
+```bash Windows (winget)
+winget install Python.Python.3.11
+```
+
+```bash Linux (apt)
+sudo apt-get install -y python3 python3-pip
+```
+
+</CodeGroup>
+
+Verify:
+
+```bash
+python3 --version
+pip3 --version
+```
+
+---
+
+## Teams Toolkit for VS Code
+
+Teams Toolkit is the recommended way to run samples. It automates provisioning, debugging, and deployment.
+
+<Steps>
+  <Step title="Install Visual Studio Code">
+    Download and install [Visual Studio Code](https://code.visualstudio.com/docs/setup/setup-overview) if you don't already have it.
+  </Step>
+  <Step title="Install the Teams Toolkit extension">
+    Open VS Code and go to the **Extensions** view (`Ctrl+Shift+X` / `Cmd+Shift+X`). Search for **Microsoft 365 Agents Toolkit** (publisher: Microsoft) and click **Install**.
+
+    Alternatively, install directly from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=TeamsDevApp.ms-teams-vscode-extension).
+  </Step>
+  <Step title="Sign in to Microsoft 365">
+    In the Teams Toolkit sidebar panel, click **Sign in to Microsoft 365** and complete the browser-based sign-in using your M365 developer account.
+  </Step>
+</Steps>
+
+---
+
+## Microsoft 365 Developer Program
+
+To sideload apps and test bot scenarios, you need a Microsoft 365 tenant with custom app upload enabled. The free M365 Developer Program provides a sandbox tenant for exactly this purpose.
+
+<Steps>
+  <Step title="Enroll in the M365 Developer Program">
+    Go to [developer.microsoft.com/microsoft-365/dev-program](https://developer.microsoft.com/microsoft-365/dev-program) and click **Join now**. Sign in with a personal Microsoft account.
+  </Step>
+  <Step title="Set up your sandbox">
+    Choose **Instant sandbox** for a pre-configured tenant with sample data, or **Configurable sandbox** to set it up yourself. The sandbox includes a full Microsoft 365 E5 subscription.
+  </Step>
+  <Step title="Enable custom app uploading">
+    In the Teams admin center for your sandbox tenant, go to **Teams apps > Setup policies > Global** and enable **Upload custom apps**.
+  </Step>
+</Steps>
+
+<Note>
+  Developer sandbox tenants are renewable every 90 days as long as you use them for active development.
+</Note>
+
+---
+
+## Tunneling setup
+
+Teams bot samples require a publicly reachable HTTPS endpoint for the bot messaging endpoint. Use a tunneling tool to expose your local server.
+
+### Option 1: ngrok
+
+<Steps>
+  <Step title="Download and install ngrok">
+    Go to [ngrok.com](https://ngrok.com/) and create a free account. Download the ngrok binary for your OS and add it to your `PATH`.
+  </Step>
+  <Step title="Authenticate ngrok">
+    Copy your authtoken from the ngrok dashboard and run:
+
+    ```bash
+    ngrok config add-authtoken <your-authtoken>
+    ```
+  </Step>
+  <Step title="Start a tunnel">
+    ```bash
+    ngrok http 3978 --host-header="localhost:3978"
+    ```
+
+    Note the `https://` forwarding URL (e.g., `https://1234.ngrok-free.app`). This is your `BaseUrl`.
+  </Step>
+</Steps>
+
+### Option 2: Azure dev tunnels
+
+<Steps>
+  <Step title="Install the dev tunnels CLI">
+    Follow the [dev tunnels installation guide](https://learn.microsoft.com/en-us/azure/developer/dev-tunnels/get-started) for your OS.
+  </Step>
+  <Step title="Sign in">
+    ```bash
+    devtunnel user login
+    ```
+  </Step>
+  <Step title="Start a tunnel">
+    ```bash
+    devtunnel host -p 3978 --allow-anonymous
+    ```
+
+    The CLI prints the tunnel URL (e.g., `https://12345.devtunnels.ms`). Use this as your `BaseUrl`.
+  </Step>
+</Steps>
+
+<Warning>
+  Never commit tunnel URLs to source control — they change each time you start a new tunnel session.
+</Warning>
+
+---
+
+## Azure AD app registration
+
+SSO and authentication samples require an Azure AD (Microsoft Entra ID) app registration.
+
+<Steps>
+  <Step title="Create a new app registration">
+    Go to [Microsoft Entra ID — App Registrations](https://go.microsoft.com/fwlink/?linkid=2083908) and select **New registration**.
+  </Step>
+  <Step title="Configure the app">
+    - **Name**: Any descriptive name.
+    - **Supported account types**: Choose based on your sample's requirements. "Accounts in any organizational directory" works for most samples.
+    - **Redirect URI**: Leave empty for now (add after creating).
+    - Click **Register**.
+  </Step>
+  <Step title="Copy the IDs">
+    From the overview page, copy:
+    - **Application (client) ID** — used as `MicrosoftAppId` / `AAD_APP_CLIENT_ID`
+    - **Directory (tenant) ID** — used as `MicrosoftAppTenantId` / `AAD_APP_TENANT_ID`
+  </Step>
+  <Step title="Create a client secret">
+    Go to **Certificates & secrets > New client secret**. Set an expiry and click **Add**. Copy the secret **Value** immediately — it won't be shown again. This is your `MicrosoftAppPassword`.
+  </Step>
+  <Step title="Add API permissions">
+    Go to **API Permissions > Add a permission > Microsoft Graph > Delegated permissions** and add at minimum:
+    - `User.Read` (usually enabled by default)
+
+    Grant admin consent if your tenant requires it.
+  </Step>
+</Steps>
+
+---
+
+## Bot registration in Azure
+
+Bot samples need an Azure Bot resource that connects your local server to the Teams bot channel.
+
+<Steps>
+  <Step title="Create an Azure Bot resource">
+    In the Azure portal, search for **Azure Bot** and create a new resource. Choose a unique bot handle name.
+  </Step>
+  <Step title="Set the messaging endpoint">
+    Under **Configuration**, set the **Messaging endpoint** to:
+
+    ```
+    https://<your_tunnel_domain>/api/messages
+    ```
+
+    Replace `<your_tunnel_domain>` with the URL from your tunneling tool.
+  </Step>
+  <Step title="Enable the Teams channel">
+    Go to **Channels** and click **Microsoft Teams** to enable it.
+  </Step>
+  <Step title="Copy credentials">
+    Under **Configuration**, copy the **Microsoft App ID**. The app password is the client secret you created during Azure AD app registration.
+  </Step>
+</Steps>
+
+---
+
+## Common environment variables
+
+Most samples read configuration from environment variables. Here are the variables that appear across samples:
+
+| Variable | Description |
+|---|---|
+| `MicrosoftAppId` | Azure AD application (client) ID |
+| `MicrosoftAppPassword` | Azure AD client secret value |
+| `MicrosoftAppType` | App type: `SingleTenant`, `MultiTenant`, or `UserAssignedMSI` |
+| `MicrosoftAppTenantId` | Azure AD directory (tenant) ID |
+| `BaseUrl` / `BOT_ENDPOINT` | Public HTTPS URL of your tunnel (e.g., `https://1234.ngrok-free.app`) |
+| `BOT_DOMAIN` | Domain only, without the `https://` prefix |
+| `PORT` | Local port the app listens on (default varies by sample, often `3978` or `3333`) |
+
+For Teams Toolkit samples, these are stored in `env/.env.local` and populated automatically during the F5 flow:
+
+```bash env/.env.local
+BOT_ENDPOINT=
+BOT_DOMAIN=
+AAD_APP_CLIENT_ID=
+AAD_APP_TENANT_ID=
+MICROSOFT_APP_TYPE=
+MICROSOFT_APP_TENANT_ID=
+TEAMS_APP_ID=
+```
+
+For samples using the `config` package, you may also need to set:
+
+```bash .env
+MICROSOFT_APP_ID=<your-app-id>
+MICROSOFT_APP_PASSWORD=<your-client-secret>
+BASE_URI=https://<your_tunnel_domain>
+```
+
+<Note>
+  Each sample's `README.md` lists the exact variables it requires. Always check the sample-specific README before configuring environment variables.
+</Note>

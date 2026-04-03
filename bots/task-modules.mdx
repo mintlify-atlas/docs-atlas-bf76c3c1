@@ -1,0 +1,270 @@
+---
+title: 'Task modules and dialogs'
+description: 'Open modal dialogs from bot messages in Teams — URL-based iframes or Adaptive Card forms — and handle user input with task/fetch and task/submit.'
+---
+
+Task modules (called **dialogs** in the Teams JS SDK v2 and later) are modal popups that can be invoked from bots, tabs, and messaging extensions. They let you collect structured input or display rich content without navigating away from Teams.
+
+## Samples in this section
+
+| Sample | Description |
+|---|---|
+| `bot-task-module` | Full task module sample — URL and Adaptive Card dialogs from hero and Adaptive Cards |
+| `bot-tag-mention` | @mentioning tags (not individual users) in bot messages |
+| `bot-commands-menu` | Slash command menus with dropdown prompts |
+| `bot-suggested-actions` | Sending suggested reply buttons below a bot message |
+
+---
+
+## What are task modules?
+
+A task module is a modal that appears over the Teams UI. It can contain either:
+
+- **A URL** — Teams loads the URL in an iframe inside the modal
+- **An Adaptive Card** — Teams renders a card without a surrounding web page
+
+Task modules are opened by:
+- A button in a hero card or Adaptive Card sent by a bot
+- A button in a messaging extension action
+- A tab calling `microsoftTeams.tasks.startTask()`
+
+---
+
+## bot-task-module: full sample
+
+`bot-task-module` demonstrates all the core task module patterns: invoking from a hero card button, invoking from an Adaptive Card button, and handling both URL-based and Adaptive Card-based dialogs.
+
+When the user messages the bot, it replies with a hero card containing action buttons. Each button either:
+1. Opens a URL-based task module (a custom web page)
+2. Opens an Adaptive Card-based task module (a form)
+
+### Supported scopes
+
+`personal`, `groupchat`, `team`
+
+---
+
+## Invoking a task module
+
+### From an Adaptive Card (Action.Submit)
+
+Use `Action.Submit` with `msteams.type = "task/fetch"` in the action data to trigger a task module from a card button:
+
+```json
+{
+  "type": "Action.Submit",
+  "title": "Open form",
+  "data": {
+    "msteams": {
+      "type": "task/fetch"
+    },
+    "myCustomData": "value"
+  }
+}
+```
+
+Teams sends a `task/fetch` invoke activity to your bot when the user clicks this button.
+
+### From a hero card (MessageBack)
+
+```javascript
+const { ActionTypes, CardFactory, MessageFactory } = require('botbuilder');
+
+const card = CardFactory.heroCard(
+    'Task module demo',
+    '',
+    null,
+    [{
+        type: ActionTypes.Invoke,
+        title: 'Open dialog',
+        value: { type: 'task/fetch', taskType: 'url' }
+    }]
+);
+
+await context.sendActivity(MessageFactory.attachment(card));
+```
+
+---
+
+## Responding to task/fetch
+
+Your bot receives a `task/fetch` invoke activity and must return a task module definition:
+
+<Tabs>
+  <Tab title="URL-based task module">
+    Return a `task` object with a `url` property. Teams loads that URL in an iframe:
+    ```javascript
+    async handleTeamsTaskModuleFetch(context, taskModuleRequest) {
+        return {
+            task: {
+                type: 'continue',
+                value: {
+                    title: 'My form',
+                    height: 450,
+                    width: 600,
+                    url: `${process.env.BaseUrl}/taskmodule`
+                }
+            }
+        };
+    }
+    ```
+  </Tab>
+  <Tab title="Adaptive Card task module">
+    Return a `task` object with a `card` property. Teams renders the Adaptive Card inside the modal:
+    ```javascript
+    async handleTeamsTaskModuleFetch(context, taskModuleRequest) {
+        const card = {
+            type: 'AdaptiveCard',
+            body: [
+                { type: 'TextBlock', text: 'Enter your name:' },
+                { type: 'Input.Text', id: 'name', placeholder: 'Name' }
+            ],
+            actions: [{ type: 'Action.Submit', title: 'Submit' }],
+            $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
+            version: '1.4'
+        };
+
+        return {
+            task: {
+                type: 'continue',
+                value: {
+                    title: 'User input',
+                    height: 300,
+                    width: 500,
+                    card: { contentType: 'application/vnd.microsoft.card.adaptive', content: card }
+                }
+            }
+        };
+    }
+    ```
+  </Tab>
+</Tabs>
+
+### Task module manifest schema
+
+The `value` object returned in a `task/fetch` response supports the following fields:
+
+| Field | Type | Description |
+|---|---|---|
+| `title` | string | Title displayed in the modal header |
+| `height` | number or `"small"`, `"medium"`, `"large"` | Modal height in pixels or named size |
+| `width` | number or `"small"`, `"medium"`, `"large"` | Modal width in pixels or named size |
+| `url` | string | URL to load in an iframe (URL-based task module) |
+| `card` | object | Adaptive Card attachment (card-based task module) |
+| `fallbackUrl` | string | Fallback URL if the client doesn't support task modules |
+
+---
+
+## Responding to task/submit
+
+When the user submits the task module form (either by clicking `Action.Submit` in an Adaptive Card or by calling `microsoftTeams.tasks.submitTask()` from the iframe), Teams sends a `task/submit` invoke activity to the bot:
+
+```javascript
+async handleTeamsTaskModuleSubmit(context, taskModuleRequest) {
+    const data = taskModuleRequest.data;
+
+    // Process the submitted data
+    await context.sendActivity(`You entered: ${data.name}`);
+
+    // Return a null task to close the modal
+    return { task: { type: 'message', value: 'Form submitted successfully!' } };
+}
+```
+
+Return `{ task: null }` to close the modal silently, or return a `message` task to display a confirmation message before closing.
+
+---
+
+## Tag mentions (bot-tag-mention)
+
+`bot-tag-mention` demonstrates mentioning a Teams **tag** (a group of users) in a bot message, rather than mentioning individual users. Tags let the bot notify a group without knowing each member's ID:
+
+```javascript
+const tagMention = {
+    mentioned: {
+        id: `<tag id>`,
+        name: 'On-call team'
+    },
+    text: `<at>On-call team</at>`,
+    type: 'mention'
+};
+
+const reply = MessageFactory.text(`Paging ${tagMention.text}`);
+reply.entities = [tagMention];
+await context.sendActivity(reply);
+```
+
+<Note>
+  Tag mention support requires the `ChannelMessage.Read.Group` RSC permission in your app manifest if the bot is sending to a channel it isn't explicitly installed in.
+</Note>
+
+---
+
+## Command menus (bot-commands-menu)
+
+`bot-commands-menu` shows how to define a bot command list that appears as a dropdown when the user types `/` or `@mentions` the bot. Commands are defined in the app manifest:
+
+```json
+{
+  "bots": [{
+    "botId": "<your-bot-id>",
+    "commandLists": [
+      {
+        "scopes": ["personal", "team", "groupChat"],
+        "commands": [
+          { "title": "help", "description": "Show available commands" },
+          { "title": "status", "description": "Check current status" },
+          { "title": "create", "description": "Create a new item" }
+        ]
+      }
+    ]
+  }]
+}
+```
+
+In the bot handler, route on the command text:
+
+```javascript
+this.onMessage(async (context, next) => {
+    TurnContext.removeRecipientMention(context.activity);
+    const command = context.activity.text.trim().toLowerCase();
+
+    switch (command) {
+        case 'help':
+            await context.sendActivity('Available commands: help, status, create');
+            break;
+        case 'status':
+            await context.sendActivity('All systems operational.');
+            break;
+        default:
+            await context.sendActivity(`Unknown command: ${command}`);
+    }
+
+    await next();
+});
+```
+
+---
+
+## Suggested actions (bot-suggested-actions)
+
+`bot-suggested-actions` demonstrates suggested reply buttons that appear below a bot message. When the user taps one, it sends the button's text as their next message:
+
+```javascript
+const { MessageFactory, ActionTypes } = require('botbuilder');
+
+const reply = MessageFactory.suggestedActions(
+    [
+        { type: ActionTypes.ImBack, title: 'Yes', value: 'yes' },
+        { type: ActionTypes.ImBack, title: 'No', value: 'no' },
+        { type: ActionTypes.ImBack, title: 'Maybe', value: 'maybe' }
+    ],
+    'Do you want to proceed?'
+);
+
+await context.sendActivity(reply);
+```
+
+<Tip>
+  Suggested actions disappear after the user taps one, unlike persistent Adaptive Card buttons. Use them for one-time prompts where the choices are no longer relevant after a selection is made.
+</Tip>

@@ -1,0 +1,56 @@
+---
+title: "Tabs overview"
+description: "Explore all tab samples in the Microsoft Teams Samples repository, covering personal tabs, channel and group tabs, SSO authentication, deep links, and more."
+---
+
+Tabs are web-based content surfaces embedded directly inside Microsoft Teams. They let you build focused, task-specific experiences without requiring users to leave Teams. A tab is simply a web page you host; Teams loads it inside an iframe with access to contextual information via the Teams JavaScript SDK.
+
+## Tab types
+
+| Type | Scope | Description |
+|---|---|---|
+| **Personal tab** | Personal | Pinned to the left rail of Teams. Always accessible by the signed-in user, independent of any team or channel. Declared in the manifest as `staticTabs`. |
+| **Channel/group tab** | Team, group chat | Added to a channel or group chat by any member. Requires a configuration page that runs when the tab is first added. Declared as `configurableTabs`. |
+| **Static tab** | Personal, meeting | A simplified personal tab that can also appear as a meeting side-panel or in other contexts. Does not require a configuration page. |
+
+<Note>
+  The `staticTabs` manifest entry and personal tabs are equivalent — Teams renders both as pinned apps in the personal context. The distinction matters mostly for manifest authoring.
+</Note>
+
+## Available tab samples
+
+| Sample | Description | C# | JavaScript | TypeScript | Difficulty |
+|---|---|:---:|:---:|:---:|---|
+| **personal-tabs** | Build a custom personal tab with ASP.NET Core MVC | ✓ | | | Beginner |
+| **tab-personal-sso-quickstart** | Personal tab with Azure AD SSO, quickstart version | ✓ | ✓ | ✓ | Beginner |
+| **tab-channel-group** | Channel and group tab with a configuration page | ✓ | ✓ | | Beginner |
+| **tab-sso** | Full Azure AD SSO flow with Graph API access via On-Behalf-Of | | ✓ | | Intermediate |
+| **tab-deeplink** | Consuming deep links in tabs; bot sends subentity IDs | | ✓ | | Intermediate |
+| **tab-stage-view** | Open tab content in Teams stage view with collaborative features | ✓ | ✓ | | Intermediate |
+| **tab-people-picker** | Use the people picker control inside a tab | | ✓ | | Intermediate |
+| **tab-staggered-permission** | Request Graph permissions incrementally as features are used | | ✓ | | Intermediate |
+| **tab-nested-auth** | Nested App Authentication (NAA) — next-generation SSO for SPAs | ✓ | ✓ | | Advanced |
+| **tab-ui-templates** | Pre-built Fluent UI templates for common tab layouts | | ✓ | | Beginner |
+
+## Explore tab categories
+
+<CardGroup cols={2}>
+  <Card title="Personal tabs" icon="user" href="/tabs/personal-tabs">
+    Build personal tab experiences pinned to the Teams left rail, including stage view and offline-capable tabs.
+  </Card>
+  <Card title="Channel and group tabs" icon="users" href="/tabs/channel-group-tabs">
+    Add configurable tabs to channels and group chats, with shared team context.
+  </Card>
+  <Card title="SSO authentication" icon="lock" href="/tabs/sso-authentication">
+    Enable silent sign-in for tabs using Azure AD SSO, On-Behalf-Of flow, and Nested App Authentication.
+  </Card>
+  <Card title="Deep links" icon="link" href="/tabs/deep-links">
+    Navigate users directly to specific tab content using Teams deep link URLs.
+  </Card>
+</CardGroup>
+
+## Further reading
+
+- [What are tabs in Microsoft Teams?](https://learn.microsoft.com/microsoftteams/platform/tabs/what-are-tabs)
+- [Build tabs for Teams](https://learn.microsoft.com/microsoftteams/platform/tabs/how-to/create-personal-tab)
+- [Teams JavaScript SDK reference](https://learn.microsoft.com/javascript/api/overview/msteams-client)

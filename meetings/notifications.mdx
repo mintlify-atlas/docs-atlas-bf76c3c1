@@ -1,0 +1,224 @@
+---
+title: "Meeting notification samples"
+description: "Samples for bot-sent in-meeting notifications, meeting lifecycle events, attendance reports, and AI-powered post-meeting action items in Microsoft Teams."
+---
+
+Meeting notifications let bots send targeted banners and Adaptive Card popups to participants during an active meeting — without requiring them to open a side panel or leave the meeting view. This guide covers the notification API, lifecycle event subscriptions, and the available samples.
+
+## How in-meeting notifications work
+
+A bot sends a notification to the **Targeted Meeting Notification API**. Teams renders it as a small banner or Adaptive Card that appears over the meeting UI for the specified recipients. Notifications can be sent to all participants or targeted to specific individuals.
+
+```
+Bot → POST /v1/conversations/{conversationId}/activities
+     with channelData.notification.alertInMeeting = true
+     and channelData.onBehalfOf = [{ recipient }]
+```
+
+<Note>
+  In-meeting notifications require the bot to be added to the meeting before it starts. The bot must also be granted RSC (Resource-Specific Consent) permissions in the app manifest.
+</Note>
+
+### App manifest RSC requirements
+
+Add RSC permissions in your app manifest to allow the bot to send meeting notifications and access meeting context:
+
+```json manifest.json
+{
+  "authorization": {
+    "permissions": {
+      "resourceSpecific": [
+        {
+          "name": "OnlineMeeting.ReadBasic.Chat",
+          "type": "Application"
+        },
+        {
+          "name": "ChatMember.Read.Chat",
+          "type": "Application"
+        }
+      ]
+    }
+  }
+}
+```
+
+## Sending targeted notifications
+
+To target a notification to a specific participant, include their `MRI` (Meeting Roster Identifier) in the notification recipient list:
+
+```javascript notify.js
+const notificationRequest = {
+  type: "message",
+  text: "Your agenda item is next.",
+  channelData: {
+    notification: {
+      alertInMeeting: true,
+      externalResourceUrl: `https://teams.microsoft.com/l/bubble/${appId}?url=${encodeURIComponent(contentUrl)}&height=270&width=350&title=Notification&completionBotId=${botId}`
+    },
+    onBehalfOf: [
+      {
+        itemId: 0,
+        mentionType: "person",
+        mri: participantMri,
+        displayName: participantName
+      }
+    ]
+  }
+};
+
+await turnContext.sendActivity(notificationRequest);
+```
+
+## Notification samples
+
+### meetings-notification
+
+Demonstrates both **in-meeting Adaptive Card notifications** (sent to all participants) and **targeted notifications** (sent to a specific participant). Type commands in bot chat to trigger each notification type.
+
+**Included features:**
+- `SendContentBubble` command — sends an in-meeting bubble notification with an Adaptive Card agenda
+- `SendTargetedNotification` command — sends a targeted notification to a specific participant
+- Participant feedback via Adaptive Card action buttons
+- RSC permissions for meeting context
+
+**How it works:**
+
+<Steps>
+  <Step title="Add the bot to the meeting">
+    Install the app to a scheduled meeting from the **Apps** section in the meeting details page.
+  </Step>
+  <Step title="Join the meeting and message the bot">
+    Once the meeting starts, @ mention the bot or type `SendContentBubble` to trigger an in-meeting notification visible to all participants.
+  </Step>
+  <Step title="Send a targeted notification">
+    Type `SendTargetedNotification` to send a notification only to a specific participant. The recipient sees it as a banner; others do not.
+  </Step>
+  <Step title="Submit feedback">
+    Participants can respond to the Adaptive Card notification directly from the in-meeting popup without leaving the meeting view.
+  </Step>
+</Steps>
+
+### meetings-context-app
+
+Demonstrates how a bot accesses **meeting context and participant details** using the Teams meeting context APIs. Useful as a reference for any app that needs to know who is in the meeting or what the meeting's metadata is.
+
+**Key features:**
+- `GetParticipant` command — fetches the current participant's role (organizer, presenter, attendee)
+- Meeting details (title, join URL, organizer) via `TeamsInfo.getMeetingInfo()`
+- Participant roster via `TeamsInfo.getMeetingParticipants()`
+
+## Lifecycle event samples
+
+### meetings-events
+
+A bot that receives and displays **real-time meeting lifecycle events** as they occur. Events are posted to the meeting chat as Adaptive Cards showing the event payload.
+
+**Supported events:**
+
+| Event | When it fires |
+|---|---|
+| `meetingStarted` | Meeting begins (first participant joins) |
+| `meetingEnded` | Meeting ends (all participants leave or organizer ends it) |
+| `participantJoined` | A participant joins the meeting |
+| `participantLeft` | A participant leaves the meeting |
+
+<Warning>
+  Meeting participant events (`participantJoined`, `participantLeft`) are in **public developer preview** and must be explicitly subscribed to in your bot configuration. Follow the [meeting participant events documentation](https://learn.microsoft.com/microsoftteams/platform/apps-in-teams-meetings/meeting-apps-apis) to enable them.
+</Warning>
+
+**How to subscribe to meeting events:**
+
+The bot receives meeting events automatically once it is added to a meeting, provided the `OnlineMeeting.ReadBasic.Chat` RSC permission is granted. For participant events, set the `subscribedToMeetingParticipantEventsForTenants` property in your bot registration.
+
+```javascript bot.js
+// Handle meeting start event
+this.onTeamsMeetingStartEvent(async (meeting, turnContext, next) => {
+  const card = CardFactory.adaptiveCard({
+    type: "AdaptiveCard",
+    body: [
+      { type: "TextBlock", text: `Meeting started: ${meeting.value.Id}` },
+      { type: "TextBlock", text: `Start time: ${meeting.value.StartTime}` }
+    ],
+    version: "1.4"
+  });
+  await turnContext.sendActivity(MessageFactory.attachment(card));
+  await next();
+});
+
+// Handle meeting end event
+this.onTeamsMeetingEndEvent(async (meeting, turnContext, next) => {
+  await turnContext.sendActivity(`Meeting ended at ${meeting.value.EndTime}`);
+  await next();
+});
+```
+
+## Graph API notification samples
+
+### graph-meeting-notification
+
+Uses a **Graph API change notification subscription** to receive events when online meetings start, end, or when participants join or leave. Demonstrates how to subscribe to `communications/onlineMeetings` and process the delta notifications.
+
+**Required Graph permissions:**
+
+| Permission | Type | Purpose |
+|---|---|---|
+| `OnlineMeetings.Read.All` | Application | Read online meeting details |
+| `OnlineMeetings.ReadWrite.All` | Application | Required for some subscription scenarios |
+
+### meetings-attendance-report
+
+Fetches the **meeting attendance report** after a meeting ends using the Graph API. The attendance report includes each participant's join time, leave time, and total attendance duration.
+
+**Graph API endpoint:**
+
+```http
+GET /me/onlineMeetings/{meetingId}/attendanceReports/{reportId}/attendanceRecords
+```
+
+**Required Graph permissions:**
+
+| Permission | Type |
+|---|---|
+| `OnlineMeetingArtifact.Read.All` | Application or Delegated |
+
+## AI-powered post-meeting samples
+
+### bot-ai-meeting-helper
+
+After the meeting ends, this bot fetches the meeting **transcription** via Graph API, sends it to **Azure OpenAI**, and extracts action items from the transcript. The extracted action items are sent to all meeting attendees as an Adaptive Card.
+
+**Key features:**
+- Graph API transcript retrieval after meeting ends
+- Azure OpenAI (GPT-4) prompt engineering for action item extraction
+- Adaptive Card delivery to attendees in a follow-up message
+- Configurable prompt for different meeting types
+
+**Flow:**
+
+<Steps>
+  <Step title="Meeting ends">
+    The Graph subscription fires a `callRecord` notification.
+  </Step>
+  <Step title="Fetch transcript">
+    The bot retrieves the transcript via `GET /communications/callRecords/{id}/transcripts`.
+  </Step>
+  <Step title="Generate action items">
+    The transcript text is sent to Azure OpenAI with a structured prompt requesting a list of action items.
+  </Step>
+  <Step title="Notify attendees">
+    The bot sends an Adaptive Card with the action items to each meeting attendee.
+  </Step>
+</Steps>
+
+### bot-meeting-ai-insights
+
+Uses the **Graph API meeting insights** endpoint to retrieve AI-generated insights for a recorded meeting, including suggested follow-ups, mentioned topics, and key discussion points.
+
+**Key features:**
+- Graph API insights for `onlineMeetings`
+- Displays AI-generated meeting summary in a tab or chat message
+- Works with both scheduled meetings and channel meetings
+
+<Tip>
+  `bot-ai-meeting-helper` works best when meeting transcription is enabled by the tenant admin. Go to **Teams Admin Center > Meetings > Meeting Policies > Recording & Transcription > Transcription** to enable it.
+</Tip>

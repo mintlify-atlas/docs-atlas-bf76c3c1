@@ -1,0 +1,205 @@
+---
+title: 'Microsoft Graph API'
+description: 'Explore Microsoft Graph API integration samples for Teams — covering team and channel management, user presence, RSC permissions, meetings, files, and activity feed notifications.'
+---
+
+Microsoft Graph is the unified API endpoint for Microsoft 365 services. In Teams apps, Graph enables you to manage teams and channels programmatically, read user presence and profile data, send activity feed notifications, query calendar and meeting data, access shared files, and subscribe to real-time change notifications.
+
+## What Graph API enables for Teams apps
+
+<CardGroup cols={2}>
+  <Card title="Team and channel management" icon="users">
+    Create, update, and delete teams and channels. Manage members, owners, and settings without manual admin intervention.
+  </Card>
+  <Card title="User data and presence" icon="circle-user">
+    Read user profiles, availability status (Available, Busy, Away), and presence changes in real time.
+  </Card>
+  <Card title="Meetings and calendar" icon="calendar">
+    Create online meetings, query transcripts, subscribe to meeting lifecycle events, and bulk-create calendar events via Excel uploads.
+  </Card>
+  <Card title="Files and content" icon="file">
+    Access shared files in group chats and channels, fetch documents from SharePoint, and migrate external chat content into Teams.
+  </Card>
+</CardGroup>
+
+## Available samples
+
+| Sample | Description | Languages |
+|---|---|---|
+| `graph-activity-feed` | Activity feed notifications with custom icons using Graph notifications API | C#, JS |
+| `graph-activity-feed-broadcast` | Notify all org members via activity feed using Graph batch requests | C#, JS |
+| `graph-rsc-helper` | Interactive RSC permissions explorer — grant and test resource-specific consent scopes | C#, JS |
+| `graph-rsc` | Resource Specific Consent (RSC) full implementation with per-team and per-chat permissions | C#, JS |
+| `graph-channel-lifecycle` | Channel CRUD — create, read, update, delete channels programmatically | C#, JS |
+| `graph-app-installation-lifecycle` | Install and uninstall Teams apps using Graph app installation APIs | C#, JS |
+| `graph-chat-lifecycle` | Chat management — create chats, add/remove members, send messages | C#, JS |
+| `graph-proactive-installation` | Proactively install an app and send a notification to a user | C#, JS |
+| `graph-change-notification` | Real-time user presence change notifications via Graph subscriptions | C#, JS |
+| `graph-bulk-meetings` | Bulk calendar meeting creation via Excel file upload | C#, JS |
+| `graph-meeting-notification` | Subscribe to online meeting lifecycle events (start, end, recording) | C#, JS |
+| `change-notifications-team/channel` | Subscribe to team and channel creation, update, and deletion events | C#, JS |
+| `graph-teams-tag` | Team tags CRUD — create, list, update, and delete tags on a team | C#, JS |
+| `graph-appcatalog-lifecycle` | Manage the Teams app catalog — publish, update, and delete apps | C#, JS |
+| `graph-file-fetch` | Fetch shared files from group chats and channel conversations | C#, JS |
+| `graph-chat-migration` | Migrate external chat messages and attachments into Teams using migration APIs | C#, JS |
+
+## Resource Specific Consent (RSC)
+
+RSC lets your Teams app request permissions scoped to a specific team or chat — without requiring tenant-wide admin consent. Users or team owners grant consent when installing the app, and the token your app receives is only valid for that resource.
+
+<Tip>
+  Use RSC when your app only needs access to one team or chat. It avoids the broad permissions required by delegated or application-level Graph scopes and reduces the admin approval barrier.
+</Tip>
+
+### RSC permission types
+
+<AccordionGroup>
+  <Accordion title="Team RSC permissions">
+    | Permission | Description |
+    |---|---|
+    | `TeamSettings.Read.Group` | Read the team's settings |
+    | `TeamSettings.ReadWrite.Group` | Read and update team settings |
+    | `ChannelMessage.Read.Group` | Read channel messages in the team |
+    | `ChannelSettings.Read.Group` | Read channel settings |
+    | `ChannelSettings.ReadWrite.Group` | Read and update channel settings |
+    | `Channel.Create.Group` | Create channels in the team |
+    | `Channel.Delete.Group` | Delete channels in the team |
+    | `TeamMember.Read.Group` | Read team membership |
+  </Accordion>
+  <Accordion title="Chat RSC permissions">
+    | Permission | Description |
+    |---|---|
+    | `ChatMessage.Read.Chat` | Read messages in a specific chat |
+    | `ChatSettings.Read.Chat` | Read chat settings |
+    | `ChatSettings.ReadWrite.Chat` | Read and update chat settings |
+    | `ChatMember.Read.Chat` | Read chat membership |
+  </Accordion>
+</AccordionGroup>
+
+RSC permissions are declared in the app manifest under `webApplicationInfo` and `authorization.permissions.resourceSpecific`. The `graph-rsc` and `graph-rsc-helper` samples demonstrate full RSC setup and permission testing.
+
+## Getting started with Graph API
+
+<Steps>
+  <Step title="Register your app in Microsoft Entra ID">
+    Go to the [Microsoft Entra ID App Registrations portal](https://go.microsoft.com/fwlink/?linkid=2083908) and create a new registration. Note the **Application (client) ID** and **Directory (tenant) ID** — you'll need them in your environment config.
+  </Step>
+  <Step title="Configure API permissions">
+    Under **API Permissions**, add the Microsoft Graph permissions your scenario requires. For most Graph samples, grant admin consent after adding permissions.
+
+    Common permissions by scenario:
+
+    | Scenario | Required permissions |
+    |---|---|
+    | Activity feed notifications | `TeamsActivity.Send` |
+    | User presence | `Presence.Read`, `Presence.Read.All` |
+    | Team management | `Team.ReadBasic.All`, `TeamSettings.ReadWrite.All` |
+    | Channel messages | `ChannelMessage.Read.All` |
+    | Meeting subscriptions | `OnlineMeetings.Read`, `OnlineMeetings.ReadWrite` |
+    | App installation | `TeamsAppInstallation.ReadWriteForUser.All` |
+  </Step>
+  <Step title="Create a client secret">
+    Under **Certificates & secrets**, create a new client secret. Copy the value immediately — it's only shown once. Store it in your `.env` file as `MicrosoftAppPassword`.
+  </Step>
+  <Step title="Get an access token">
+    Exchange your client credentials for a Graph access token using the OAuth 2.0 client credentials flow.
+
+    ```bash
+    curl -X POST https://login.microsoftonline.com/{tenant-id}/oauth2/v2.0/token \
+      -d "client_id={client-id}" \
+      -d "client_secret={client-secret}" \
+      -d "scope=https://graph.microsoft.com/.default" \
+      -d "grant_type=client_credentials"
+    ```
+  </Step>
+  <Step title="Call the Graph API">
+    Use the access token in the `Authorization` header for all Graph requests.
+  </Step>
+</Steps>
+
+## Code example: sending an activity feed notification
+
+The `graph-activity-feed` sample uses `TeamsActivity.Send` to push a notification to a user's Teams activity feed with a custom icon and deep link.
+
+```javascript
+const { Client } = require('@microsoft/microsoft-graph-client');
+
+async function sendActivityNotification(client, userId, teamId) {
+  await client.api(`/teams/${teamId}/sendActivityNotification`).post({
+    topic: {
+      source: 'entityUrl',
+      value: `https://graph.microsoft.com/v1.0/teams/${teamId}`,
+    },
+    activityType: 'taskCreated',
+    previewText: {
+      content: 'New task assigned to you',
+    },
+    recipient: {
+      '@odata.type': 'microsoft.graph.aadUserNotificationRecipient',
+      userId: userId,
+    },
+    templateParameters: [
+      { name: 'taskName', value: 'Review pull request' },
+    ],
+  });
+}
+```
+
+## Broadcasting to all org members
+
+The `graph-activity-feed-broadcast` sample sends activity feed notifications to every member in your organization using Graph's batch request endpoint. It pages through all users with `User.Read.All` and sends notifications in batches of 20 — the maximum allowed per batch request.
+
+```javascript
+// Fetch all users and send in batches of 20
+async function broadcastToAllUsers(client, teamId) {
+  const users = await client.api('/users').select('id').get();
+  const batches = chunkArray(users.value, 20);
+
+  for (const batch of batches) {
+    const requests = batch.map((user, i) => ({
+      id: String(i + 1),
+      method: 'POST',
+      url: `/teams/${teamId}/sendActivityNotification`,
+      headers: { 'Content-Type': 'application/json' },
+      body: buildNotificationBody(user.id),
+    }));
+
+    await client.api('/$batch').post({ requests });
+  }
+}
+```
+
+## Real-time change notifications
+
+The `graph-change-notification` sample subscribes to user presence changes using Graph's webhook (change notification) mechanism. When a subscribed user's presence status changes, Graph calls your notification endpoint with the updated data.
+
+```javascript
+// Create a subscription for user presence
+async function createPresenceSubscription(client, notificationUrl) {
+  const subscription = await client.api('/subscriptions').post({
+    changeType: 'updated',
+    notificationUrl: notificationUrl,
+    resource: '/communications/presences/{userId}',
+    expirationDateTime: new Date(Date.now() + 3600 * 1000).toISOString(),
+    clientState: 'your-secret-client-state',
+  });
+  return subscription;
+}
+```
+
+<Note>
+  Graph change notification subscriptions expire. Your app must renew them before expiry using a `PATCH /subscriptions/{id}` call. The `graph-change-notification` sample demonstrates subscription lifecycle management including renewal.
+</Note>
+
+## Required Graph permissions per scenario
+
+| Scenario | Delegated permissions | Application permissions |
+|---|---|---|
+| Activity feed | `TeamsActivity.Send` | `TeamsActivity.Send` |
+| Presence | `Presence.Read`, `Presence.Read.All` | `Presence.Read.All` |
+| Teams/channels | `Team.ReadBasic.All` | `Team.ReadBasic.All`, `Channel.ReadBasic.All` |
+| App catalog | `AppCatalog.Read.All` | `AppCatalog.ReadWrite.All` |
+| App installation | `TeamsAppInstallation.ReadWriteForUser` | `TeamsAppInstallation.ReadWriteForUser.All` |
+| Meeting lifecycle | `OnlineMeetings.Read` | `OnlineMeetings.Read.All` |
+| Chat messages | `Chat.Read` | `Chat.Read.All` |
+| File access | `Files.Read`, `Files.Read.All` | `Files.Read.All` |

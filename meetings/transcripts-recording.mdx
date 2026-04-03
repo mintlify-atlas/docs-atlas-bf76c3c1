@@ -1,0 +1,257 @@
+---
+title: "Transcripts & recording samples"
+description: "Samples for fetching Teams meeting transcripts and recordings via Graph API, including AI-powered post-meeting summaries and automatic recording workflows."
+---
+
+Microsoft Teams can record and transcribe meetings automatically. After a meeting ends, both the recording (video file in OneDrive) and the transcript (text with speaker attribution) are accessible via the Microsoft Graph API. This guide covers the available samples and explains the required permissions and API flow.
+
+## How to access transcripts
+
+Transcripts are accessed through the Graph API `callRecords` endpoint. The typical flow is:
+
+<Steps>
+  <Step title="Meeting ends">
+    Teams finishes processing the recording and transcript. This can take a few minutes after the meeting ends.
+  </Step>
+  <Step title="Graph subscription notification">
+    If you have subscribed to `communications/callRecords`, Teams sends a change notification with the `callId`. Subscribe using:
+
+    ```http
+    POST https://graph.microsoft.com/v1.0/subscriptions
+    Content-Type: application/json
+
+    {
+      "changeType": "created",
+      "notificationUrl": "https://your-app.com/webhook",
+      "resource": "communications/callRecords",
+      "expirationDateTime": "2024-12-31T00:00:00Z"
+    }
+    ```
+  </Step>
+  <Step title="Fetch the transcript">
+    Use the `callId` from the notification to list and retrieve transcripts:
+
+    ```http
+    GET /communications/callRecords/{callId}/transcripts
+    ```
+
+    Then download the transcript content:
+
+    ```http
+    GET /communications/callRecords/{callId}/transcripts/{transcriptId}/content
+    ```
+  </Step>
+  <Step title="Process or display">
+    Parse the transcript (returned as VTT or JSON format) and display it in a tab, task module, or send it to an AI service for summarization.
+  </Step>
+</Steps>
+
+## Required Graph permissions
+
+| Permission | Type | Purpose |
+|---|---|---|
+| `OnlineMeetingTranscript.Read.All` | Application | Read meeting transcript content |
+| `CallRecords.Read.All` | Application | List and read call records |
+| `OnlineMeetings.Read.All` | Application | Read online meeting metadata |
+
+<Warning>
+  These are **application permissions** that require admin consent. They cannot be granted by individual users. Ask your tenant admin to grant consent via the Azure portal or the admin consent URL.
+</Warning>
+
+### Granting application access to meetings
+
+For application-level access (where the bot acts on behalf of itself, not a user), you must also configure an **application access policy** in the Teams admin center:
+
+```powershell policy.ps1
+# Connect to Teams PowerShell module
+Connect-MicrosoftTeams
+
+# Create an application access policy
+New-CsApplicationAccessPolicy `
+  -Identity "TranscriptPolicy" `
+  -AppIds "your-app-id" `
+  -Description "Allow app to read meeting transcripts"
+
+# Grant the policy to a user (whose meetings will be accessible)
+Grant-CsApplicationAccessPolicy `
+  -PolicyName "TranscriptPolicy" `
+  -Identity "user@contoso.com"
+```
+
+### Required app manifest permissions
+
+Add the following RSC permission to the app manifest so the app can access transcript data for meetings it is installed in:
+
+```json manifest.json
+{
+  "authorization": {
+    "permissions": {
+      "resourceSpecific": [
+        {
+          "name": "OnlineMeetingTranscript.Read.Chat",
+          "type": "Application"
+        },
+        {
+          "name": "OnlineMeetingRecording.Read.Chat",
+          "type": "Application"
+        }
+      ]
+    }
+  }
+}
+```
+
+## Transcript samples
+
+### meetings-transcription
+
+A bot that fetches the **meeting transcript via Graph API** and displays it in a **Teams task module** after the meeting ends. Participants click a button in the bot's post-meeting card to open the transcript viewer.
+
+**Key features:**
+- Graph API transcript retrieval (`OnlineMeetingTranscript.Read.All`)
+- Task module for in-Teams transcript display
+- Adaptive Card with "View Transcript" button sent at meeting end
+- RSC permissions for meeting context
+
+**How it works:**
+
+<Steps>
+  <Step title="Add the bot to the meeting">
+    Install the Meeting Transcript Bot from **Apps** in the meeting scheduling page.
+  </Step>
+  <Step title="Start transcription during the meeting">
+    Once the meeting starts, click **More options > Start transcription**. The live transcript appears in the meeting UI.
+
+    <Note>
+      Transcription must be enabled by the tenant admin. Go to **Teams Admin Center > Meetings > Meeting Policies > Recording & Transcription > Transcription** to enable it.
+    </Note>
+  </Step>
+  <Step title="Leave the meeting">
+    When the meeting ends, the bot sends an Adaptive Card to the meeting chat.
+  </Step>
+  <Step title="View the transcript">
+    Click **View Transcript** on the bot's card. A task module opens showing the full transcript with speaker attribution and timestamps.
+  </Step>
+</Steps>
+
+**Environment variables required:**
+
+```bash .env
+MicrosoftAppId=<your-app-id>
+MicrosoftAppPassword=<your-app-secret>
+MicrosoftAppTenantId=<your-tenant-id>
+AppBaseUrl=<your-tunnel-url>
+UserId=<object-id-of-policy-user>
+```
+
+### tab-meeting-transcript-recording
+
+A meeting tab that displays both **transcripts and recordings** for a completed meeting. Users can browse past meetings, play back recordings, and read the synchronized transcript — all within Teams.
+
+**Key features:**
+- Recording playback via OneDrive sharing link
+- Transcript display with speaker attribution
+- Synchronized transcript scroll with recording timestamp
+
+### tab-meeting-auto-recording
+
+Demonstrates how to trigger **automatic recording** at the start of every meeting using the Graph API. A tab shows the recording status and provides a link to the recording once the meeting ends.
+
+**Key features:**
+- Auto-start recording via `PATCH /communications/onlineMeetings/{meetingId}`
+- Recording status polling
+- Link to recorded file in OneDrive
+
+### tab-adhoccalls-transcript-recording
+
+A tab for **group call recording and transcription** in ad hoc (unscheduled) calls. Covers the additional steps required to access transcripts for calls that are not scheduled meetings.
+
+**Key features:**
+- Ad hoc call (group call) transcript access
+- Call record lookup by participant
+- Transcript download and display
+
+## AI-powered transcript samples
+
+### bot-ai-meeting-helper
+
+After the meeting ends, this bot retrieves the transcript and sends it to **Azure OpenAI** to extract action items, decisions, and follow-ups. Results are delivered as an Adaptive Card to all meeting attendees.
+
+**Key features:**
+- Graph API transcript retrieval triggered by `callRecords` webhook
+- Azure OpenAI (GPT-4) prompt to generate structured action items
+- Adaptive Card delivery to attendees after the meeting
+- Configurable prompt template
+
+**Prompt pattern:**
+
+```javascript prompt.js
+const prompt = `
+You are an AI assistant that extracts action items from meeting transcripts.
+Given the following meeting transcript, return a JSON array of action items.
+Each item should have: { "owner": string, "task": string, "dueDate": string | null }
+
+Transcript:
+${transcriptText}
+`;
+
+const response = await openai.chat.completions.create({
+  model: "gpt-4",
+  messages: [{ role: "user", content: prompt }]
+});
+```
+
+### bot-meeting-ai-insights
+
+Uses the **Graph meeting insights API** to retrieve AI-generated summaries, follow-up suggestions, and mentioned action items for a recorded meeting. Displays the insights in a tab or chat message without requiring custom AI processing.
+
+**Graph API endpoint:**
+
+```http
+GET /me/onlineMeetings/{meetingId}/recordings
+GET /me/onlineMeetings/{meetingId}/transcripts
+```
+
+**Key features:**
+- Native Graph API AI insights (no custom AI required)
+- Meeting summary, mentioned contacts, and action items from the API
+- Adaptive Card display in Teams chat
+
+## Reference: transcript content format
+
+Transcripts returned by Graph API use the **VTT (WebVTT)** format by default:
+
+```vtt transcript.vtt
+WEBVTT
+
+00:00:05.000 --> 00:00:09.000
+<v Jane Smith>Let's start with the project status update.</v>
+
+00:00:10.000 --> 00:00:15.000
+<v John Doe>The backend work is complete. We're waiting on design review.</v>
+```
+
+To request JSON format instead, set the `Accept` header:
+
+```http
+GET /communications/callRecords/{callId}/transcripts/{transcriptId}/content
+Accept: application/json
+```
+
+<Tip>
+  Use VTT format when you want to display the transcript with timestamps. Use JSON format when you are sending the transcript to an AI service for processing, as it is easier to parse speaker turns programmatically.
+</Tip>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Transcript is not available after the meeting">
+    Transcription must be started manually during the meeting (or auto-started via policy). If no one started transcription, there will be no transcript to fetch. Verify transcription is enabled in **Teams Admin Center > Meetings > Meeting Policies**.
+  </Accordion>
+  <Accordion title="Graph API returns 403 on transcript endpoints">
+    The app likely lacks the `OnlineMeetingTranscript.Read.All` application permission or the application access policy has not been granted for the target user. Verify both in the Azure portal and via `Get-CsApplicationAccessPolicy` in Teams PowerShell.
+  </Accordion>
+  <Accordion title="Transcript is empty or missing speakers">
+    Speaker attribution requires that each participant join with a signed-in Microsoft 365 account. Guest and anonymous participants may not have their audio attributed correctly.
+  </Accordion>
+</AccordionGroup>

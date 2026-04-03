@@ -1,0 +1,248 @@
+---
+title: 'Adaptive Cards in bots'
+description: 'Use Adaptive Cards in Teams bots for rich interactive experiences — sequential workflows, typeahead search, user-specific views, Universal Actions, and SSO.'
+---
+
+Adaptive Cards are JSON-defined card templates that render natively in Microsoft Teams. Bots use them to display structured information, collect input, and drive multi-step workflows — all without opening a separate web page.
+
+## Samples in this section
+
+| Sample | Description |
+|---|---|
+| `bot-sequential-flow-adaptive-cards` | Incident management using sequential workflows and user-specific card views |
+| `bot-type-ahead-search-adaptive-cards` | Static and dynamic typeahead search inputs inside cards |
+| `bot-people-picker-adaptive-card` | People picker control embedded in an Adaptive Card |
+| `bot-adaptivecards-user-specific-views` | Personalized card content rendered differently for each user |
+| `bot-adaptive-card-actions` | All action types: Execute, Submit, OpenUrl, ToggleVisibility, ShowCard |
+| `bot-formatting-cards` | Text formatting — markdown, HTML, and @mentions inside card bodies |
+| `bot-sso-adaptivecard` | SSO sign-in flow triggered from an Adaptive Card button |
+| `bot-teams-catering` | Food ordering experience built on Universal Adaptive Cards |
+
+---
+
+## Sending an Adaptive Card from a bot
+
+```javascript
+const { CardFactory } = require('botbuilder');
+
+const card = {
+  type: 'AdaptiveCard',
+  body: [{ type: 'TextBlock', text: 'Hello!', wrap: true }],
+  actions: [{ type: 'Action.Submit', title: 'OK', data: { action: 'ok' } }],
+  $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
+  version: '1.5'
+};
+
+await context.sendActivity({ attachments: [CardFactory.adaptiveCard(card)] });
+```
+
+---
+
+## Sequential workflow Adaptive Cards (bot-sequential-flow-adaptive-cards)
+
+`bot-sequential-flow-adaptive-cards` demonstrates an incident management system that uses three Universal Actions features together:
+
+- **Sequential Workflows** — each card action updates the card and reveals the next step
+- **User-Specific Views** — the card renders differently for the incident creator, the assignee, and other users
+- **Up-to-date cards** — cards auto-refresh when the underlying data changes
+
+### How user-specific views work
+
+When a card is sent to a group chat, every user sees the base card. When Teams invokes the `adaptiveCard/action` handler with `verb: "refresh"`, the bot responds with a personalized card for that specific user:
+
+```javascript
+async handleTeamsCardActionInvoke(context) {
+    const userId = context.activity.from.aadObjectId;
+    const incident = getIncidentForUser(userId);
+
+    if (incident.assignedTo === userId) {
+        return { statusCode: 200, type: 'application/vnd.microsoft.card.adaptive', value: approverCard };
+    } else if (incident.createdBy === userId) {
+        return { statusCode: 200, type: 'application/vnd.microsoft.card.adaptive', value: creatorCard };
+    }
+    return { statusCode: 200, type: 'application/vnd.microsoft.card.adaptive', value: viewerCard };
+}
+```
+
+### Enabling auto-refresh
+
+Add a `refresh` property to the card so Teams automatically invokes the handler when users open the chat:
+
+```json
+{
+  "type": "AdaptiveCard",
+  "refresh": {
+    "action": {
+      "type": "Action.Execute",
+      "verb": "refresh"
+    },
+    "userIds": ["<aad-user-id-1>", "<aad-user-id-2>"]
+  },
+  "body": []
+}
+```
+
+<Note>
+  List only the user IDs that need personalized views in `userIds`. Omitting a user ID means that user always sees the base card without triggering a refresh.
+</Note>
+
+---
+
+## Typeahead search (bot-type-ahead-search-adaptive-cards)
+
+`bot-type-ahead-search-adaptive-cards` demonstrates two search modes for the `Input.ChoiceSet` element:
+
+<Tabs>
+  <Tab title="Static typeahead">
+    Choices are defined in the card JSON. Teams filters them client-side as the user types — no network calls:
+    ```json
+    {
+      "type": "Input.ChoiceSet",
+      "id": "country",
+      "style": "filtered",
+      "choices": [
+        { "title": "Australia", "value": "au" },
+        { "title": "Canada", "value": "ca" },
+        { "title": "United Kingdom", "value": "gb" }
+      ]
+    }
+    ```
+  </Tab>
+  <Tab title="Dynamic typeahead">
+    Teams calls the bot with a `application/search` invoke activity each time the user types. The bot returns matching choices from a backend data source:
+    ```javascript
+    async handleTeamsSearchInvoke(context) {
+        const query = context.activity.value.queryText;
+        const results = await searchDatabase(query);
+        return {
+            statusCode: 200,
+            type: 'application/vnd.microsoft.search.searchResponse',
+            value: {
+                results: results.map(r => ({ title: r.name, value: r.id }))
+            }
+        };
+    }
+    ```
+  </Tab>
+</Tabs>
+
+---
+
+## People picker in Adaptive Cards (bot-people-picker-adaptive-card)
+
+The people picker control lets users select one or more people from the organization directory directly inside a card. Use the `Input.ChoiceSet` with `style: "filtered"` combined with the Teams people picker schema:
+
+```json
+{
+  "type": "Input.ChoiceSet",
+  "id": "assignee",
+  "isMultiSelect": false,
+  "style": "filtered",
+  "choices": [],
+  "data": {
+    "type": "Data.Query",
+    "dataset": "graph.microsoft.com/users"
+  }
+}
+```
+
+---
+
+## User-specific views (bot-adaptivecards-user-specific-views)
+
+`bot-adaptivecards-user-specific-views` focuses purely on personalization. It sends a single card to a group chat and demonstrates how to use `Action.Execute` with `refresh` to deliver a different card body for each user, based on their role or data.
+
+---
+
+## Adaptive Card action types (bot-adaptive-card-actions)
+
+<AccordionGroup>
+  <Accordion title="Action.Execute (Universal Actions)">
+    The recommended action type for Teams. Sends an invoke activity to the bot and can return an updated card in response — enabling card-level interactivity without resending:
+    ```json
+    { "type": "Action.Execute", "verb": "approve", "title": "Approve" }
+    ```
+  </Accordion>
+  <Accordion title="Action.Submit (legacy)">
+    Posts the card data back to the bot as a message activity. Still widely used but does not support returning an updated card:
+    ```json
+    { "type": "Action.Submit", "title": "Submit", "data": { "formField": "value" } }
+    ```
+  </Accordion>
+  <Accordion title="Action.OpenUrl">
+    Opens a URL in the browser or an in-app browser:
+    ```json
+    { "type": "Action.OpenUrl", "title": "Learn more", "url": "https://example.com" }
+    ```
+  </Accordion>
+  <Accordion title="Action.ToggleVisibility">
+    Shows or hides other card elements without a network round-trip:
+    ```json
+    {
+      "type": "Action.ToggleVisibility",
+      "title": "Show details",
+      "targetElements": ["detailsBlock"]
+    }
+    ```
+  </Accordion>
+  <Accordion title="Action.ShowCard">
+    Expands an inline sub-card in place:
+    ```json
+    {
+      "type": "Action.ShowCard",
+      "title": "More options",
+      "card": {
+        "type": "AdaptiveCard",
+        "body": [{ "type": "TextBlock", "text": "Additional content" }]
+      }
+    }
+    ```
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Text formatting in cards (bot-formatting-cards)
+
+Cards support rich text through markdown-like syntax. Supported formatting in `TextBlock`:
+
+| Feature | Syntax |
+|---|---|
+| Bold | `**bold**` |
+| Italic | `_italic_` |
+| Code | `` `code` `` |
+| Link | `[text](https://example.com)` |
+| Bullet list | `- item` |
+| Numbered list | `1. item` |
+
+<Warning>
+  HTML formatting (e.g., `<b>`, `<i>`) is not supported in card body text blocks. Use markdown syntax instead. HTML is only rendered in bot message text, not in card bodies.
+</Warning>
+
+---
+
+## Universal Bots / Teams Catering Bot
+
+`bot-teams-catering` (`samples/bot-teams-catering/csharp`) is a complete food ordering bot built on Universal Adaptive Cards. It demonstrates the full Universal Actions pattern:
+
+1. The bot sends a card with a menu
+2. The user selects items using `Input.ChoiceSet`
+3. `Action.Execute` submits the order — the bot returns a confirmation card in-place
+4. The card auto-refreshes to show order status as it changes
+
+This pattern is ideal for approval workflows, status boards, and any scenario where a card's state changes over time and needs to stay current for all viewers.
+
+---
+
+## SSO with Adaptive Cards (bot-sso-adaptivecard)
+
+`bot-sso-adaptivecard` adds silent single sign-on to a card. When the user clicks a sign-in button, Teams exchanges the user's existing Microsoft Entra ID token for an on-behalf-of token — no popup dialog required if the user is already signed into Teams.
+
+The flow requires:
+- An `Action.Execute` or `Action.Submit` action with SSO configuration in the card
+- The bot handling a `composeExtension/query` invoke with the SSO token
+- The `token.botframework.com` domain in `validDomains` in the app manifest
+
+<Tip>
+  For bots that only need basic profile data (name, email), SSO with Adaptive Cards is simpler than the full OAuthPrompt flow because it requires no OAuth connection settings in Azure Bot Service.
+</Tip>

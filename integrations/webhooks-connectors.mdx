@@ -1,0 +1,221 @@
+---
+title: 'Webhooks and connectors'
+description: 'Learn how to use incoming webhooks, outgoing webhooks, and Office 365 connectors in Microsoft Teams — with samples for HMAC verification, message cards, and connector authentication.'
+---
+
+Teams supports three webhook and connector mechanisms for integrating external services with channels and chats. Each serves a different direction of data flow and a different level of complexity.
+
+<Warning>
+  Microsoft 365 connectors (Office 365 connectors) are being retired across all cloud platforms. The creation of new Microsoft 365 connectors is blocked. Migrate existing connector workflows to **Power Automate Workflows** instead. See the [retirement announcement](https://devblogs.microsoft.com/microsoft365dev/retirement-of-office-365-connectors-within-microsoft-teams/) for the timeline and migration guidance.
+</Warning>
+
+## Incoming webhooks
+
+An incoming webhook lets an external service post messages into a Teams channel. You generate a unique webhook URL from the Teams channel settings, then POST a JSON message card payload to that URL from any external system — no app registration or bot infrastructure required.
+
+**Use cases:** CI/CD build alerts, monitoring notifications, form submission confirmations, any system that can make an HTTP POST.
+
+### How incoming webhooks work
+
+<Steps>
+  <Step title="Get the webhook URL">
+    In Teams, open the channel you want to post to. Go to **Apps** > **Incoming Webhooks** and configure a webhook. Copy the generated URL.
+  </Step>
+  <Step title="POST a message card payload">
+    Send an HTTP POST to the webhook URL with a JSON body. Teams renders the payload as a message in the channel.
+
+    ```bash
+    curl -H "Content-Type: application/json" \
+      -d '{"text": "Build **succeeded** on main branch."}' \
+      https://your-tenant.webhook.office.com/webhookb2/...
+    ```
+  </Step>
+  <Step title="Use Adaptive Cards for richer messages">
+    Wrap an Adaptive Card in the `attachments` array for interactive, structured content.
+  </Step>
+</Steps>
+
+### Message card vs. Adaptive Card format
+
+<Tabs>
+  <Tab title="Message card (legacy)">
+    ```json
+    {
+      "@type": "MessageCard",
+      "@context": "http://schema.org/extensions",
+      "themeColor": "0076D7",
+      "summary": "Build notification",
+      "sections": [
+        {
+          "activityTitle": "Build succeeded",
+          "activitySubtitle": "main branch · commit a1b2c3d",
+          "facts": [
+            { "name": "Status", "value": "Success" },
+            { "name": "Duration", "value": "2m 14s" }
+          ]
+        }
+      ]
+    }
+    ```
+  </Tab>
+  <Tab title="Adaptive Card (recommended)">
+    ```json
+    {
+      "type": "message",
+      "attachments": [
+        {
+          "contentType": "application/vnd.microsoft.card.adaptive",
+          "content": {
+            "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+            "type": "AdaptiveCard",
+            "version": "1.4",
+            "body": [
+              {
+                "type": "TextBlock",
+                "text": "Build succeeded on **main**",
+                "wrap": true
+              }
+            ]
+          }
+        }
+      ]
+    }
+    ```
+  </Tab>
+</Tabs>
+
+<Tip>
+  Adaptive Cards are the recommended format for new webhook messages. They support images, action buttons, and structured layouts. Legacy message cards remain functional but receive no new feature development.
+</Tip>
+
+## Outgoing webhooks
+
+An outgoing webhook is the reverse: Teams calls your external service when a user @mentions the webhook name in a channel. You register a callback URL in Teams, and Teams sends a signed POST request to that URL whenever the webhook is mentioned. Your service replies with a card or plain text response.
+
+**Use cases:** custom commands, lightweight bots without full Bot Framework infrastructure, integrating a REST API that responds to natural language queries.
+
+### HMAC signature validation
+
+Teams signs each outgoing webhook request with an HMAC-SHA256 signature using the security token generated during webhook creation. Your service **must** validate this signature before processing the request.
+
+```javascript
+const crypto = require('crypto');
+
+function validateHmacSignature(req, sharedSecret) {
+  const authHeader = req.headers['authorization'];
+  if (!authHeader || !authHeader.startsWith('HMAC ')) {
+    return false;
+  }
+
+  const receivedToken = authHeader.slice(5); // strip "HMAC "
+  const msgBuf = Buffer.from(JSON.stringify(req.body), 'utf8');
+  const keyBuf = Buffer.from(sharedSecret, 'base64');
+  const hmac = crypto.createHmac('sha256', keyBuf);
+  const digest = hmac.update(msgBuf).digest('base64');
+
+  return receivedToken === digest;
+}
+```
+
+### Returning card responses
+
+Your outgoing webhook handler can return Adaptive Cards, hero cards, or plain text. Teams renders the response inline in the channel.
+
+```javascript
+const express = require('express');
+const app = express();
+
+app.post('/api/webhook', express.json(), (req, res) => {
+  if (!validateHmacSignature(req, process.env.SHARED_SECRET)) {
+    return res.status(401).send('Unauthorized');
+  }
+
+  const userMessage = req.body.text.replace(/<at>[^<]+<\/at>/g, '').trim();
+
+  res.json({
+    type: 'message',
+    attachments: [
+      {
+        contentType: 'application/vnd.microsoft.card.adaptive',
+        content: {
+          $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
+          type: 'AdaptiveCard',
+          version: '1.4',
+          body: [
+            {
+              type: 'TextBlock',
+              text: `You said: **${userMessage}**`,
+              wrap: true,
+            },
+          ],
+        },
+      },
+    ],
+  });
+});
+
+app.listen(3978);
+```
+
+## Available samples
+
+<AccordionGroup>
+  <Accordion title="Outgoing webhook samples">
+    | Sample | Description | Languages |
+    |---|---|---|
+    | `outgoing-webhook` | Basic outgoing webhook with HMAC verification — echoes messages and returns hero, adaptive, list, and thumbnail cards | JS |
+    | `bot-release-management` | Azure DevOps webhook handler that posts work item change notifications to a Teams channel | C#, JS |
+  </Accordion>
+  <Accordion title="Connector samples (deprecated)">
+    | Sample | Description | Languages |
+    |---|---|---|
+    | `connector-todo-notification` | Office 365 connector with authentication — demonstrates connector card posting with sign-in flow | JS |
+    | `connector-generic` | Generic connector template — minimal boilerplate for sending connector cards to a channel | C# |
+    | `connector-github-notification` | GitHub webhook integration — posts GitHub repository events (push, PR, issue) to a Teams channel | JS |
+  </Accordion>
+</AccordionGroup>
+
+## Outgoing webhook setup
+
+<Steps>
+  <Step title="Start your local server">
+    Run your webhook handler and expose it via a tunnel.
+
+    ```bash
+    npm install
+    npm start
+    ```
+
+    ```bash
+    ngrok http 3978 --host-header="localhost:3978"
+    ```
+  </Step>
+  <Step title="Register the outgoing webhook in Teams">
+    In your team, go to **Apps** > **Manage your apps** > **Upload a custom app** — or open team settings and find **Outgoing Webhooks** under the **Apps** tab. Enter your tunnel URL (e.g. `https://1234.ngrok-free.app/api/webhook`) as the callback URL.
+  </Step>
+  <Step title="Copy the security token">
+    Teams generates a security token (base64-encoded HMAC key) after you create the webhook. Paste it into your `.env` file as `SHARED_SECRET` (or `sharedSecret` in `app.js` for the sample).
+
+    ```javascript
+    // app.js
+    const sharedSecret = "+ZaRRMC8+mpnfGaGsBOmkIFt98bttL5YQRq3p2tXgcE=";
+    ```
+  </Step>
+  <Step title="Mention the webhook in a channel">
+    In any channel in the team where you created the webhook, type `@WebhookName` followed by your message. Teams forwards the message to your callback URL and renders your response.
+  </Step>
+</Steps>
+
+## Office 365 connectors (deprecated)
+
+<Warning>
+  Office 365 connectors are retired. The samples below are preserved for reference only. For new integrations, use **Power Automate Workflows** to post messages to Teams channels from external services.
+</Warning>
+
+The `connector-todo-notification` sample demonstrates a complete Office 365 connector with authentication. It shows:
+
+- Registering a connector and obtaining a connector card webhook URL
+- Posting connector card messages with action buttons
+- Implementing an OAuth sign-in flow so users can authorize the connector to act on their behalf
+
+The `connector-github-notification` sample demonstrates mapping GitHub webhook events (push, pull request, issues) to connector card messages and posting them to a Teams channel.

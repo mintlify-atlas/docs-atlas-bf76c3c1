@@ -1,0 +1,219 @@
+---
+title: "Channel and group tabs"
+description: "Learn how to build configurable channel and group tab samples for Microsoft Teams, including configuration pages, team context access, people picker, and UI templates."
+---
+
+Channel and group tabs are added to Teams channels or group chats by any member. Unlike personal tabs, they provide a shared context — all members of the channel or group chat see the same tab content. They require a **configuration page** that runs the first time the tab is added, letting the user choose what the tab displays.
+
+## How channel tabs differ from personal tabs
+
+| Aspect | Personal tab | Channel/group tab |
+|---|---|---|
+| Audience | Individual user | All channel/group members |
+| Manifest entry | `staticTabs` | `configurableTabs` |
+| Configuration page | Not required | Required |
+| Context fields | User-centric | Team, channel, and group IDs available |
+| Install action | User adds to their app list | Member adds to a channel or chat |
+
+## tab-channel-group sample
+
+The `tab-channel-group` sample (`samples/TeamsJS/tab-channel-group/`) shows how to create a fully functional channel and group tab with a configuration page. The user picks a color theme (gray or red) during setup and the tab renders that theme.
+
+**Languages available:** C# (MVC), C# (Razor Pages), JavaScript (Node.js), Python, SPFx
+
+### Prerequisites
+
+- Microsoft Teams account (not a guest account)
+- [Node.js](https://nodejs.org/) 16.14.2 or higher
+- [Microsoft 365 Agents Toolkit for VS Code](https://marketplace.visualstudio.com/items?itemName=TeamsDevApp.ms-teams-vscode-extension) or [TeamsFx CLI](https://learn.microsoft.com/microsoftteams/platform/toolkit/teamsfx-cli)
+- A tunneling tool: [dev tunnel](https://learn.microsoft.com/azure/developer/dev-tunnels/get-started) or [ngrok](https://ngrok.com/)
+
+### Running with Teams Toolkit
+
+<Steps>
+  <Step title="Open the sample folder">
+    In VS Code, open `samples/TeamsJS/tab-channel-group/nodejs/`.
+  </Step>
+  <Step title="Sign in to Microsoft 365">
+    Using the Microsoft 365 Agents Toolkit extension, sign in with your Microsoft 365 account.
+  </Step>
+  <Step title="Start debugging">
+    Press **F5** or select **Debug > Start Debugging**. Teams Toolkit starts a tunnel, provisions the app, and opens Teams.
+  </Step>
+  <Step title="Add the tab to a channel">
+    Select **Add** to install the app, then add the tab to a channel. The configuration page appears first.
+  </Step>
+</Steps>
+
+### Running manually
+
+<Steps>
+  <Step title="Start a tunnel">
+    ```bash
+    ngrok http 3978 --host-header="localhost:3978"
+    ```
+  </Step>
+  <Step title="Install dependencies and start the app">
+    ```bash
+    cd samples/TeamsJS/tab-channel-group/nodejs
+    npm install
+    npm start
+    ```
+  </Step>
+  <Step title="Update the manifest">
+    Edit `appManifest/manifest.json`. Replace `{MicrosoftAppId}` with your Azure AD app ID and `{{domain-name}}` with your tunnel domain. Zip the folder and upload to Teams.
+  </Step>
+</Steps>
+
+## Configuration page requirement
+
+Every channel/group tab must include a configuration page. Teams opens this page in a dialog when a user adds the tab. Your configuration page calls `microsoftTeams.pages.config.setConfig()` to tell Teams what URL to load and enables the **Save** button only when the user has made a valid selection.
+
+```javascript TabConfig.js
+import * as microsoftTeams from "@microsoft/teams-js";
+
+async function initConfig() {
+  await microsoftTeams.app.initialize();
+
+  // Keep Save disabled until the user selects a value
+  microsoftTeams.pages.config.setValidityState(false);
+
+  microsoftTeams.pages.config.registerOnSaveHandler((saveEvent) => {
+    const selectedTheme = "gray"; // replace with actual user selection
+
+    microsoftTeams.pages.config.setConfig({
+      websiteUrl: window.location.origin,
+      contentUrl: `${window.location.origin}/${selectedTheme}`,
+      entityId: `${selectedTheme}IconTab`,
+      suggestedDisplayName: "My Channel Tab"
+    });
+
+    saveEvent.notifySuccess();
+  });
+}
+
+initConfig();
+```
+
+Call `setValidityState(true)` when the user has made a valid selection to enable the **Save** button in the Teams dialog.
+
+## App manifest: configurableTabs
+
+```json manifest.json
+{
+  "configurableTabs": [
+    {
+      "configurationUrl": "https://${{TAB_DOMAIN}}/config",
+      "canUpdateConfiguration": true,
+      "scopes": [
+        "team",
+        "groupChat"
+      ]
+    }
+  ]
+}
+```
+
+- `configurationUrl` — the page Teams opens when the user adds the tab
+- `canUpdateConfiguration` — set to `true` to let members reconfigure the tab later
+- `scopes` — use `team` for channels, `groupChat` for group chats, or both
+
+## The tab context object
+
+When a channel or group tab loads, you can read the shared context via the Teams JS SDK:
+
+```javascript context.js
+import * as microsoftTeams from "@microsoft/teams-js";
+
+await microsoftTeams.app.initialize();
+const context = await microsoftTeams.app.getContext();
+
+// Channel context
+console.log("Channel ID:", context.channel.id);
+console.log("Channel name:", context.channel.displayName);
+console.log("Channel type:", context.channel.membershipType); // "standard" | "private" | "shared"
+
+// Team context
+console.log("Team ID:", context.team.teamId);
+console.log("Team name:", context.team.displayName);
+
+// Group chat context
+console.log("Group ID:", context.chat.id);
+```
+
+| Field | Description |
+|---|---|
+| `context.channel.id` | Unique ID of the channel |
+| `context.channel.displayName` | Display name of the channel |
+| `context.channel.membershipType` | `standard`, `private`, or `shared` |
+| `context.team.teamId` | Azure AD group ID of the team |
+| `context.team.displayName` | Team display name |
+| `context.chat.id` | Group chat ID (when in a group chat) |
+
+## tab-channel-group-config-page-auth sample
+
+The `tab-channel-group-config-page-auth` sample (`samples/tab-channel-group-config-page-auth/`) extends the basic channel tab by adding authentication on the configuration page itself. Users must sign in before they can configure and save the tab.
+
+This is useful when your configuration page needs to fetch user-specific data (such as SharePoint sites or planner tasks) to present configuration options.
+
+<Warning>
+  Running authentication flows from a configuration page requires careful handling of popups. Use `microsoftTeams.authentication.authenticate()` with explicit `successCallback` and `failureCallback` handlers.
+</Warning>
+
+## tab-people-picker: people picker in tabs
+
+The `tab-people-picker` sample (`samples/TeamsJS/tab-people-picker/`) demonstrates the Teams **people picker** control embedded inside a tab. The control lets users search for and select people from their organization.
+
+```javascript people-picker.js
+import * as microsoftTeams from "@microsoft/teams-js";
+
+await microsoftTeams.app.initialize();
+
+// Open the people picker
+const selectedPeople = await microsoftTeams.people.selectPeople({
+  title: "Select team members",
+  openOrgWideSearchInChatOrChannel: true,
+  singleSelect: false
+});
+
+console.log("Selected people:", selectedPeople);
+// selectedPeople is an array of { objectId, displayName, email }
+```
+
+## tab-ui-templates: pre-built UI patterns
+
+The `tab-ui-templates` sample (`samples/TeamsJS/tab-ui-templates/`) provides ready-to-use React components built with Fluent UI that implement common Teams tab layout patterns, including:
+
+- **Dashboard layout** — card-based overview with metrics
+- **List view** — structured lists with selection and actions
+- **Empty state** — placeholder screens for onboarding and errors
+- **Form layout** — standardized input layouts
+
+<Tip>
+  The UI templates use `@fluentui/react-components` (Fluent UI v9). They adapt automatically to Teams light, dark, and high-contrast themes.
+</Tip>
+
+## tab-channel-context: private and shared channel context
+
+The `tab-channel-context` sample (`samples/TeamsJS/tab-channel-context/`) demonstrates how tabs access context from **private** and **shared** channels. Private channel tabs have a distinct `channel.membershipType` value of `private`, and the team ID corresponds to the private channel's parent team.
+
+```javascript channel-context.js
+import * as microsoftTeams from "@microsoft/teams-js";
+
+await microsoftTeams.app.initialize();
+const context = await microsoftTeams.app.getContext();
+
+if (context.channel.membershipType === "private") {
+  console.log("Running in a private channel");
+} else if (context.channel.membershipType === "shared") {
+  console.log("Running in a shared channel");
+} else {
+  console.log("Running in a standard channel");
+}
+```
+
+## Further reading
+
+- [Create a channel or group tab](https://learn.microsoft.com/microsoftteams/platform/tabs/how-to/create-channel-group-tab)
+- [Get context for your tab](https://learn.microsoft.com/microsoftteams/platform/tabs/how-to/access-teams-context)
+- [People picker in Teams tabs](https://learn.microsoft.com/microsoftteams/platform/task-modules-and-cards/cards/people-picker)

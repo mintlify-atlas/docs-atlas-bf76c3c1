@@ -1,0 +1,219 @@
+---
+title: "Deep links"
+description: "Learn how to construct and handle deep links in Microsoft Teams tabs, including tab-deeplink and tab-deeplink-pass-values samples."
+---
+
+Deep links are URLs that navigate a user directly to specific content inside Microsoft Teams — a particular tab, channel, meeting, or app. They let you share contextual pointers from bots, Adaptive Cards, external websites, or other apps, and Teams resolves them to the right in-app destination.
+
+## What deep links can target
+
+- A specific tab (with an optional sub-entity to scroll or navigate within the tab)
+- A channel conversation or specific message
+- A meeting or calendar event
+- An app installation dialog
+- An audio or video call
+- A chat with a specific user or group
+
+## tab-deeplink sample
+
+The `tab-deeplink` sample (`samples/tab-deeplink/nodejs/`) is the primary reference for consuming deep links in tabs. The sample combines a bot and a tab:
+
+1. A bot receives a message and responds with an Adaptive Card
+2. The card contains buttons that generate deep links targeting specific tasks inside the tab
+3. The tab reads the incoming `subEntityId` from the Teams context and navigates to the corresponding content
+
+**Languages available:** Node.js, C#, Python
+
+### Prerequisites
+
+- Microsoft Teams account (not a guest account)
+- [Node.js](https://nodejs.org/) 16.14.2 or higher
+- An Azure Bot registration (for the bot component)
+- [Microsoft 365 Agents Toolkit for VS Code](https://marketplace.visualstudio.com/items?itemName=TeamsDevApp.ms-teams-vscode-extension)
+- A tunneling tool: [dev tunnel](https://learn.microsoft.com/azure/developer/dev-tunnels/get-started) or [ngrok](https://ngrok.com/)
+
+### Running the sample
+
+<Steps>
+  <Step title="Create a bot registration in Azure">
+    Create an [Azure Bot resource](https://docs.microsoft.com/azure/bot-service/bot-builder-authentication) and enable the Teams channel. Note the **App ID** and **client secret**.
+  </Step>
+  <Step title="Start a tunnel">
+    ```bash
+    ngrok http 3978 --host-header="localhost:3978"
+    ```
+  </Step>
+  <Step title="Configure environment variables">
+    Create or update `.env` in `samples/tab-deeplink/nodejs/`:
+    ```
+    MicrosoftAppId=<your-app-id>
+    MicrosoftAppPassword=<your-client-secret>
+    BASE_URL=<your-tunnel-url>
+    ```
+  </Step>
+  <Step title="Update the app ID in the tab page">
+    In `Deeplink.html`, update the `data-app-id` attribute:
+    ```html
+    data-app-id="<your-app-id>"
+    ```
+  </Step>
+  <Step title="Install dependencies and start">
+    ```bash
+    cd samples/tab-deeplink/nodejs
+    npm install
+    npm start
+    ```
+  </Step>
+  <Step title="Upload the manifest">
+    Edit `appManifest/manifest.json`, replace `<<YOUR-MICROSOFT-APP-ID>>` and `{{domain-name}}`, zip the folder, and upload to Teams.
+  </Step>
+</Steps>
+
+## Deep link URL format
+
+Teams deep links to a specific tab follow this structure:
+
+```
+https://teams.microsoft.com/l/entity/<appId>/<entityId>?context=<encodedContext>
+```
+
+| Segment | Description |
+|---|---|
+| `appId` | The app's manifest ID (the `id` field in `manifest.json`) |
+| `entityId` | The `entityId` of the target tab from `staticTabs` or the configured value |
+| `context` | URL-encoded JSON with optional `subEntityId` and `channelId` |
+
+### Context JSON structure
+
+```json
+{
+  "subEntityId": "task-42",
+  "channelId": "19:channel-id@thread.tacv2"
+}
+```
+
+- `subEntityId` — a string your tab interprets to navigate to specific content
+- `channelId` — required when deep linking to a tab in a specific channel
+
+## Generating a deep link in code
+
+```javascript generate-deep-link.js
+function buildTabDeepLink(appId, entityId, subEntityId) {
+  const context = encodeURIComponent(
+    JSON.stringify({ subEntityId })
+  );
+  return `https://teams.microsoft.com/l/entity/${appId}/${entityId}?context=${context}`;
+}
+
+// Example usage
+const link = buildTabDeepLink(
+  "12345678-1234-1234-1234-123456789012",  // app ID
+  "tasksTab",                               // entityId from manifest
+  "task-42"                                 // sub-entity within the tab
+);
+
+console.log(link);
+// https://teams.microsoft.com/l/entity/12345678.../tasksTab?context=%7B%22subEntityId%22%3A%22task-42%22%7D
+```
+
+## tab-deeplink-pass-values sample
+
+The `tab-deeplink-pass-values` sample (`samples/TeamsJS/tab-deeplink-pass-values/ts/`) focuses specifically on **passing arbitrary values** to a tab via a deep link. It shows how the same tab app behaves differently when:
+
+- Loaded normally (no deep link context)
+- Loaded via a deep link (with a value passed in `subEntityId`)
+
+The sample also demonstrates the difference between deep links that open the tab inside Teams versus deep links that open the standalone web app in a browser.
+
+**Language:** TypeScript
+
+```typescript generate-and-consume.ts
+import * as microsoftTeams from "@microsoft/teams-js";
+
+// Generating a deep link inside the tab
+async function createDeepLink(value: string): Promise<string> {
+  await microsoftTeams.app.initialize();
+  const context = await microsoftTeams.app.getContext();
+
+  const encodedContext = encodeURIComponent(
+    JSON.stringify({ subEntityId: value })
+  );
+
+  const appId = process.env.APPLICATION_ID;
+  const entityId = context.page.id;
+
+  return `https://teams.microsoft.com/l/entity/${appId}/${entityId}?context=${encodedContext}`;
+}
+
+// Reading the value when the tab loads via a deep link
+async function readDeepLinkValue(): Promise<string | undefined> {
+  await microsoftTeams.app.initialize();
+  const context = await microsoftTeams.app.getContext();
+  return context.page.subPageId; // populated when loaded via deep link
+}
+```
+
+## Handling incoming deep links in a tab
+
+When a user follows a deep link to your tab, the `subEntityId` value you encoded is available in the Teams context:
+
+```javascript handle-deep-link.js
+import * as microsoftTeams from "@microsoft/teams-js";
+
+await microsoftTeams.app.initialize();
+const context = await microsoftTeams.app.getContext();
+
+const subEntityId = context.page.subPageId;
+
+if (subEntityId) {
+  console.log("Navigated via deep link, sub-entity:", subEntityId);
+  navigateToContent(subEntityId); // implement your navigation logic
+} else {
+  console.log("Tab loaded normally, no deep link context");
+}
+```
+
+<Note>
+  Use `context.page.subPageId` (Teams JS SDK v2) to read the sub-entity ID. In SDK v1, this was `context.subEntityId`.
+</Note>
+
+## Deep links to other Teams destinations
+
+<AccordionGroup>
+  <Accordion title="Deep link to a channel">
+    ```
+    https://teams.microsoft.com/l/channel/<channelId>/<channelName>?groupId=<teamId>&tenantId=<tenantId>
+    ```
+    Replace `<channelId>`, `<channelName>`, `<teamId>`, and `<tenantId>` with the values from your Teams context.
+  </Accordion>
+  <Accordion title="Deep link to start a chat">
+    ```
+    https://teams.microsoft.com/l/chat/0/0?users=user@example.com
+    ```
+    The `users` parameter accepts a comma-separated list of UPNs.
+  </Accordion>
+  <Accordion title="Deep link to start an audio call">
+    ```
+    https://teams.microsoft.com/l/call/0/0?users=user@example.com
+    ```
+  </Accordion>
+  <Accordion title="Deep link to open an app install dialog">
+    ```
+    https://teams.microsoft.com/l/app/<appId>
+    ```
+    Opens the app detail page in the Teams app store.
+  </Accordion>
+  <Accordion title="Deep link to a meeting side panel">
+    Use the same `l/entity/` format with the meeting tab's `entityId`. When the user is in the meeting, the deep link opens the side panel rather than the full tab.
+  </Accordion>
+</AccordionGroup>
+
+<Tip>
+  You can also trigger deep link navigation programmatically from within a tab using `microsoftTeams.app.openLink(url)` instead of constructing a plain anchor tag.
+</Tip>
+
+## Further reading
+
+- [Deep links in Microsoft Teams](https://learn.microsoft.com/microsoftteams/platform/concepts/build-and-test/deep-links)
+- [Deep link to a tab](https://learn.microsoft.com/microsoftteams/platform/concepts/build-and-test/deep-link-application)
+- [Teams JS SDK — app.openLink()](https://learn.microsoft.com/javascript/api/@microsoft/teams-js/app#@microsoft-teams-js-app-openlink)

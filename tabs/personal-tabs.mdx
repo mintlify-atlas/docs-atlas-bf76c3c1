@@ -1,0 +1,182 @@
+---
+title: "Personal tabs"
+description: "Learn how to build personal tab samples for Microsoft Teams, including static tabs, stage view, and offline-capable tabs using the Teams JavaScript SDK."
+---
+
+Personal tabs are web pages pinned to the left-side rail of Microsoft Teams. Unlike channel tabs, they are always accessible to the signed-in user regardless of team membership. You declare them in your app manifest under `staticTabs` and they load automatically when the user selects your app icon.
+
+## What personal tabs can do
+
+- Display user-specific dashboards and tools
+- Provide always-available utilities without requiring a team context
+- Integrate with Graph API data scoped to the current user
+- Run in personal scope, meeting side panels, and across Microsoft 365 (Outlook, Office)
+
+## tab-personal sample
+
+The `tab-personal` sample (`samples/tab-personal/`) demonstrates a custom personal tab built with ASP.NET Core MVC. It shows how to configure a static tab in the app manifest and style the tab content for the Teams environment.
+
+**Languages available:** C# (MVC), C# (Razor Pages), Python
+
+### Prerequisites
+
+- [.NET Core SDK](https://dotnet.microsoft.com/download) 6.0 or higher
+- Microsoft Teams account (not a guest account)
+- [Microsoft 365 Agents Toolkit for Visual Studio](https://learn.microsoft.com/microsoftteams/platform/toolkit/toolkit-v4/install-teams-toolkit-vs)
+- A tunneling tool such as [dev tunnel](https://learn.microsoft.com/azure/developer/dev-tunnels/get-started) or [ngrok](https://ngrok.com/)
+
+### Running with Teams Toolkit
+
+<Steps>
+  <Step title="Open the sample in Visual Studio">
+    Open `samples/tab-personal/mvc-csharp/PersonalTabMVC.sln` in Visual Studio 2022 (version 17.14 or higher).
+  </Step>
+  <Step title="Create a dev tunnel">
+    In the Visual Studio debug dropdown, select **Dev Tunnels > Create A Tunnel** and set authentication type to **Public**.
+  </Step>
+  <Step title="Sign in to your Microsoft 365 account">
+    Right-click the `M365Agent` project, select **Microsoft 365 Agents Toolkit > Select Microsoft 365 Account**, and sign in.
+  </Step>
+  <Step title="Start debugging">
+    Set `Startup Item` to **Microsoft Teams (browser)** and press **F5**. The app opens in a Teams browser window.
+  </Step>
+  <Step title="Install the app">
+    Select **Add** in the dialog that appears to install the personal tab to your Teams account.
+  </Step>
+</Steps>
+
+### Running manually
+
+<Steps>
+  <Step title="Start a tunnel">
+    ```bash
+    ngrok http 3978 --host-header="localhost:3978"
+    ```
+  </Step>
+  <Step title="Update the manifest">
+    Edit `appPackage/manifest.json`, replacing `<<Guid>>` with a new GUID and `<<Base-url>>` with your tunnel domain (e.g., `1234.ngrok-free.app`).
+  </Step>
+  <Step title="Zip and upload">
+    Zip the `appPackage/` folder and upload it to Teams via **Apps > Upload a custom app**.
+  </Step>
+</Steps>
+
+## App manifest: staticTabs
+
+Personal tabs are declared in `staticTabs`. Each entry maps a URL to a tab context:
+
+```json manifest.json
+{
+  "staticTabs": [
+    {
+      "entityId": "index",
+      "name": "Personal Tab",
+      "contentUrl": "https://${{TAB_DOMAIN}}/tab",
+      "websiteUrl": "https://${{TAB_DOMAIN}}/tab",
+      "scopes": ["personal"]
+    }
+  ]
+}
+```
+
+- `entityId` — unique identifier for the tab within the app
+- `contentUrl` — the URL Teams loads inside the tab iframe
+- `scopes` — set to `["personal"]` for a personal tab
+
+## Accessing Teams context with the JS SDK
+
+Your tab can read information about the current user and environment by calling `microsoftTeams.app.getContext()`. This is useful for personalizing content and making Graph API calls.
+
+```javascript tab.js
+import * as microsoftTeams from "@microsoft/teams-js";
+
+async function initializeTab() {
+  await microsoftTeams.app.initialize();
+
+  const context = await microsoftTeams.app.getContext();
+
+  console.log("User principal name:", context.user.loginHint);
+  console.log("Teams theme:", context.app.theme);
+  console.log("Entity ID:", context.page.id);
+}
+
+initializeTab();
+```
+
+<Tip>
+  Always call `microsoftTeams.app.initialize()` before any other SDK calls. It returns a promise; await it before accessing context or calling other APIs.
+</Tip>
+
+The `context` object exposes:
+
+| Field | Description |
+|---|---|
+| `context.user.loginHint` | UPN of the signed-in user |
+| `context.user.id` | Azure AD Object ID of the user |
+| `context.app.theme` | Current Teams theme: `default`, `dark`, or `contrast` |
+| `context.page.id` | The `entityId` from the manifest |
+| `context.page.subPageId` | Sub-entity ID passed via a deep link |
+| `context.team.teamId` | Team ID (when in team context) |
+
+## tab-personal-sso-quickstart sample
+
+The `tab-personal-sso-quickstart` sample (`samples/TeamsJS/tab-personal-sso-quickstart/`) is a faster entry point that scaffolds an SSO-enabled personal tab. It uses the Teams Toolkit project template and pre-configures the Azure AD app registration.
+
+**Languages available:** C# (.NET Core), JavaScript, TypeScript
+
+Run it with **F5** from VS Code after installing the [Microsoft 365 Agents Toolkit extension](https://marketplace.visualstudio.com/items?itemName=TeamsDevApp.ms-teams-vscode-extension). Teams Toolkit handles tunneling, app registration, and manifest upload automatically.
+
+## Stage view tabs (tab-stage-view sample)
+
+The `tab-stage-view` sample (`samples/tab-stage-view/nodejs/`) demonstrates opening tab content in Teams **stage view** — a full-window overlay that shows your tab content with a persistent chat sidebar.
+
+Stage view supports three open modes:
+
+| Mode | Description |
+|---|---|
+| `modal` | Opens content in a modal overlay |
+| `popout` | Opens content in a floating window (multi-window) |
+| `collaborativeStageView` | Opens with a side-by-side chat panel |
+
+A bot sends an Adaptive Card with an action that launches stage view. The tab content URL is opened using `microsoftTeams.pages.openAppInstallDialog` or via a deep link:
+
+```javascript stage-view.js
+import * as microsoftTeams from "@microsoft/teams-js";
+
+// Open a tab in stage view
+await microsoftTeams.pages.openAppInstallDialog({
+  appId: "<your-app-id>",
+  contentUrl: "https://your-domain.com/stage-content",
+  openMode: microsoftTeams.pages.AppInstallDialogOpenMode.Modal
+});
+```
+
+**Prerequisites for tab-stage-view:** Requires a bot registration in Azure and the `MicrosoftAppId` and `MicrosoftAppPassword` environment variables set in `.env`.
+
+### Running tab-stage-view
+
+```bash
+# Install dependencies
+npm install
+
+# Start the server
+npm start
+```
+
+Update `.env` with your bot credentials and tunnel URL before starting.
+
+## tab-product-inspection: offline-capable tab
+
+The `tab-product-inspection` sample (`samples/TeamsJS/tab-product-inspection/`) demonstrates a tab that continues to function without an internet connection. It uses the browser's **IndexedDB** API to cache data locally and sync when connectivity is restored.
+
+This pattern is useful for field-service or manufacturing scenarios where network access may be intermittent.
+
+<Note>
+  The tab-product-inspection sample is TypeScript-only and uses React for its UI.
+</Note>
+
+## Further reading
+
+- [Create a personal tab](https://learn.microsoft.com/microsoftteams/platform/tabs/how-to/create-personal-tab)
+- [Tabs link unfurling and stage view](https://learn.microsoft.com/microsoftteams/platform/tabs/tabs-link-unfurling)
+- [Teams JS SDK — app.getContext()](https://learn.microsoft.com/javascript/api/@microsoft/teams-js/app#@microsoft-teams-js-app-getcontext)

@@ -1,0 +1,227 @@
+---
+title: "Search messaging extensions"
+description: "Build search commands that query external data sources and return result cards users can insert into Microsoft Teams conversations."
+---
+
+Search messaging extension commands let users query an external data source directly from the Teams compose box or command bar. As the user types, Teams sends incremental queries to your bot and displays a scrollable list of result cards. The user picks a result and it is inserted into the conversation.
+
+## Samples
+
+| Sample | Description | Languages |
+|---|---|---|
+| `msgext-search-quickstart` | Minimal search ME — single command returning static results | Node.js |
+| `msgext-search` | Full search ME querying the NuGet package store, with drill-down on result selection | Node.js, C#, Python |
+| `msgext-search-sso-config` | Search ME with a configuration page and Single Sign-On (SSO) via Microsoft Entra ID | Node.js, C# |
+| `msgext-search-auth-config` | Search ME with an OAuth authentication flow | Node.js, C# |
+| `msgext-ai-sentiment-analysis` | AI-powered sentiment analysis of Teams chat messages using Azure OpenAI | Node.js |
+| `msgext-expert-finder-js` | AI-powered candidate search by skills, location, and availability | Node.js |
+
+## How search commands work
+
+<Steps>
+  <Step title="User invokes the command">
+    The user types `@` and selects your app in the compose box or command bar, then starts typing a search query.
+  </Step>
+  <Step title="Teams sends composeExtension/query">
+    Teams calls your bot with a `composeExtension/query` activity. The `action.parameters` array contains the user's current input. Queries are sent incrementally as the user types.
+  </Step>
+  <Step title="Bot queries the data source">
+    Your bot uses the query string to fetch matching results from your external system — an API, database, or AI model.
+  </Step>
+  <Step title="Bot returns a list of attachments">
+    Your bot responds with a `composeExtension` result containing an array of card attachments. Teams renders these as a scrollable list.
+  </Step>
+  <Step title="User selects a result">
+    The user clicks a result. Teams sends a `composeExtension/selectItem` activity (for drill-down) or inserts the card directly into the compose box.
+  </Step>
+</Steps>
+
+## App manifest configuration
+
+Declare search commands in `manifest.json`:
+
+```json manifest.json
+{
+  "composeExtensions": [
+    {
+      "botId": "<<YOUR-BOT-ID>>",
+      "commands": [
+        {
+          "id": "searchQuery",
+          "type": "query",
+          "title": "Search NuGet",
+          "description": "Search the NuGet package store",
+          "initialRun": true,
+          "context": ["compose", "commandBox"],
+          "parameters": [
+            {
+              "name": "searchQuery",
+              "title": "Search query",
+              "description": "Enter a package name or keyword",
+              "inputType": "text"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+Set `"initialRun": true` to trigger a query with an empty string when the user first opens the extension, useful for showing recent or recommended results.
+
+## Code example: handling composeExtension/query
+
+<CodeGroup>
+
+```javascript bots/teamsMessagingExtensionsSearchBot.js
+const { TeamsActivityHandler, CardFactory } = require('botbuilder');
+const axios = require('axios');
+
+class TeamsMessagingExtensionsSearchBot extends TeamsActivityHandler {
+  async handleTeamsMessagingExtensionQuery(context, query) {
+    const searchQuery = query.parameters[0]?.value ?? '';
+    const { count = 10, skip = 0 } = query.queryOptions ?? {};
+
+    // Query an external data source
+    const response = await axios.get('https://azuresearch-usnc.nuget.org/query', {
+      params: { q: searchQuery, take: count, skip }
+    });
+
+    const attachments = response.data.data.map((pkg) => {
+      const card = CardFactory.thumbnailCard(
+        pkg.id,
+        pkg.description,
+        [],
+        [{ type: 'openUrl', title: 'View on NuGet', value: `https://www.nuget.org/packages/${pkg.id}` }]
+      );
+      // Wrap with a preview card shown in the result list
+      const preview = CardFactory.heroCard(pkg.id, pkg.description);
+      return { ...card, preview };
+    });
+
+    return {
+      composeExtension: {
+        type: 'result',
+        attachmentLayout: 'list',
+        attachments
+      }
+    };
+  }
+}
+
+module.exports.TeamsMessagingExtensionsSearchBot = TeamsMessagingExtensionsSearchBot;
+```
+
+</CodeGroup>
+
+## Result card types
+
+You can return any card type as a search result. Each result has two parts: the **full card** (displayed when the user selects the result) and the **preview card** (shown in the result list).
+
+<Tabs>
+  <Tab title="Hero card">
+    ```javascript bots/teamsMessagingExtensionsSearchBot.js
+    const card = CardFactory.heroCard(
+      'Result title',
+      'Result body text',
+      ['https://example.com/image.png']  // optional images array
+    );
+    ```
+  </Tab>
+  <Tab title="Thumbnail card">
+    ```javascript bots/teamsMessagingExtensionsSearchBot.js
+    const card = CardFactory.thumbnailCard(
+      'Result title',
+      'Result body text',
+      ['https://example.com/thumb.png'],
+      [{ type: 'openUrl', title: 'Open', value: 'https://example.com' }]
+    );
+    ```
+  </Tab>
+  <Tab title="Adaptive Card">
+    ```javascript bots/teamsMessagingExtensionsSearchBot.js
+    const card = CardFactory.adaptiveCard({
+      $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
+      type: 'AdaptiveCard',
+      version: '1.4',
+      body: [
+        { type: 'TextBlock', text: 'Result title', weight: 'Bolder', size: 'Medium' },
+        { type: 'TextBlock', text: 'Result description', wrap: true }
+      ]
+    });
+    ```
+  </Tab>
+</Tabs>
+
+## Pagination with queryOptions
+
+Teams passes `queryOptions.count` and `queryOptions.skip` with each query. Use these to implement server-side pagination:
+
+```javascript bots/teamsMessagingExtensionsSearchBot.js
+async handleTeamsMessagingExtensionQuery(context, query) {
+  const { count = 10, skip = 0 } = query.queryOptions ?? {};
+  const searchQuery = query.parameters[0]?.value ?? '';
+
+  const results = await myDataSource.search(searchQuery, { take: count, offset: skip });
+
+  return {
+    composeExtension: {
+      type: 'result',
+      attachmentLayout: 'list',
+      attachments: results.map(toCard)
+    }
+  };
+}
+```
+
+<Note>
+  Teams typically requests up to 25 results per query. Return fewer results if your data source does not have enough matches — Teams will not request additional pages automatically.
+</Note>
+
+## AI sentiment analysis (msgext-ai-sentiment-analysis)
+
+The `msgext-ai-sentiment-analysis` sample adds an action command to the message context menu. When a user selects a message and invokes the command, the bot sends the message text to Azure OpenAI and returns the sentiment classification — **positive**, **negative**, or **neutral** — as a card.
+
+**Setup requirements:**
+
+- An Azure OpenAI resource with a `gpt-3.5-turbo` (or later) deployment
+- `SECRET_OPENAI_API_KEY` and `CHAT_COMPLETION_MODEL_NAME` set in your `.env` file
+
+```javascript bots/sentimentBot.js
+const { OpenAIClient, AzureKeyCredential } = require('@azure/openai');
+
+async function analyzeSentiment(text, apiKey, endpoint, model) {
+  const client = new OpenAIClient(endpoint, new AzureKeyCredential(apiKey));
+  const result = await client.getChatCompletions(model, [
+    { role: 'system', content: 'Classify the sentiment of the following message as positive, negative, or neutral. Respond with only one word.' },
+    { role: 'user', content: text }
+  ]);
+  return result.choices[0].message.content.trim();
+}
+```
+
+## AI expert finder (msgext-expert-finder-js)
+
+The `msgext-expert-finder-js` sample uses an AI model to search a roster of candidates by **skills**, **location**, and **availability**. The user types a natural-language query (for example, "senior TypeScript developer in Seattle available next month") and the extension returns matching candidate cards.
+
+This sample demonstrates how to combine a search ME command with an LLM-based matching engine rather than a simple keyword search.
+
+## Authentication
+
+Two samples show how to gate access to your data source:
+
+| Sample | Auth mechanism |
+|---|---|
+| `msgext-search-sso-config` | Microsoft Entra ID SSO — the user's Teams identity is used silently, no extra sign-in prompt |
+| `msgext-search-auth-config` | OAuth 2.0 via Azure Bot Service — user completes a sign-in card the first time |
+
+<Warning>
+  When using SSO, ensure `webApplicationInfo` is configured in your app manifest with your Azure AD app registration's client ID and the correct resource URI.
+</Warning>
+
+## Further reading
+
+- [Define search commands](https://learn.microsoft.com/microsoftteams/platform/messaging-extensions/how-to/search-commands/define-search-command)
+- [Respond to search commands](https://learn.microsoft.com/microsoftteams/platform/messaging-extensions/how-to/search-commands/respond-to-search-commands)
+- [Azure OpenAI Service](https://learn.microsoft.com/azure/ai-services/openai/overview)
